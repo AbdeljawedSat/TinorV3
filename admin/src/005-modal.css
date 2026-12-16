@@ -223,4 +223,5 @@
     .search{width:140px;}
     .content{padding:18px 16px 50px;}
   }
-
+  /* La fiche client ouverte depuis « Nouvelle commande » doit s'afficher au-dessus de la commande. */
+  #clientModalOverlay{z-index:60;}

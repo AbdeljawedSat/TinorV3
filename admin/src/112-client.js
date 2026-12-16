@@ -15,7 +15,9 @@
     document.getElementById('clientNotes').value = c && c.notes ? c.notes : '';
     document.getElementById('clientModalOverlay').classList.add('open');
   }
-  function closeClientModal() { document.getElementById('clientModalOverlay').classList.remove('open'); }
+  // Fiche client ouverte depuis « Nouvelle commande » : après l'enregistrement, le client créé est choisi dans la commande.
+  let CLIENT_POUR_COMMANDE = false;
+  function closeClientModal() { CLIENT_POUR_COMMANDE = false; document.getElementById('clientModalOverlay').classList.remove('open'); }
 
   async function saveClient() {
     const id = document.getElementById('clientId').value;
@@ -33,11 +35,20 @@
     };
     if (!payload.nom) { errEl.textContent = 'Le nom est requis.'; errEl.style.display = 'block'; return; }
     try {
+      let cree = null;
       if (id) await apiFetch(`/clients/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
-      else await apiFetch('/clients', { method: 'POST', body: JSON.stringify(payload) });
+      else cree = await apiFetch('/clients', { method: 'POST', body: JSON.stringify(payload) });
+      const pourCommande = CLIENT_POUR_COMMANDE && !id;
       closeClientModal();
       APP_DATA.clients = await apiFetch('/clients');
       renderClients();
+      if (pourCommande) {
+        // Le client créé (aussi hors ligne : repéré par son nom si l'API n'a pas renvoyé d'identifiant) est choisi dans la commande.
+        const nouveau = (cree && cree.id && APP_DATA.clients.find(c => c.id === cree.id)) || [...APP_DATA.clients].reverse().find(c => c.nom === payload.nom);
+        const sel = document.getElementById('commandeClient');
+        populateSelect(sel, APP_DATA.clients, 'id', 'nom');
+        if (nouveau) { sel.value = nouveau.id; sel.dispatchEvent(new Event('change')); }
+      }
     } catch (err) { errEl.textContent = err.message; errEl.style.display = 'block'; }
   }
 

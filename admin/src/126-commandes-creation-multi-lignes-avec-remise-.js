@@ -223,6 +223,7 @@
     document.getElementById('commandeStageAddBtn').style.display = c ? 'none' : 'inline-flex';
     document.getElementById('commandeLignesLockedNote').style.display = c ? 'block' : 'none';
     document.getElementById('commandeClient').disabled = !!c;
+    document.getElementById('commandeNouveauClientBtn').style.display = c ? 'none' : '';
     document.getElementById('commandeStatutInitial').previousElementSibling.style.display = c ? 'none' : 'block';
     document.getElementById('commandeStatutInitial').style.display = c ? 'none' : 'block';
     document.getElementById('commandeStatutInitial').value = 'confirmee';
@@ -269,6 +270,12 @@
       sel.value = client.remise_id;
     });
     updateCommandeTotalPreview();
+  });
+
+  // « ＋ Nouveau client » : crée un client sans quitter la saisie de la commande.
+  document.getElementById('commandeNouveauClientBtn').addEventListener('click', () => {
+    openClientModal(null);
+    CLIENT_POUR_COMMANDE = true;
   });
 
   async function saveCommande() {
