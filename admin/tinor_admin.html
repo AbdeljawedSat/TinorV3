@@ -6689,11 +6689,10 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   function specFacture(f) {
     const e = enteteSociete();
     const lignes = f.lignes.map(l => {
-      const tvaF = 1 + Number(f.tva_rate) / 100;
       const prixTtcCatalogue = Number(l.prix_detail || l.unit_price); // Prix TTC catalogue (avant remise)
-      const prixTtcFacture = Number(l.unit_price);                     // Prix TTC facturé (après remise)
-      const puHtFacture = prixTtcFacture / tvaF;                       // PU HT (facturé) = Prix TTC facturé / (1+TVA)
-      return [l.designation, l.qty, sansDT(prixTtcCatalogue), l.remise_pct ? `${l.remise_pct}%` : '—', sansDT(prixTtcFacture), sansDT(puHtFacture), sansDT(puHtFacture * Number(l.qty))];
+      const prixApresRemise = Number(l.unit_price);                    // Prix TTC facturé (après remise)
+      const totalTtc = Math.round(prixApresRemise * Number(l.qty) * 1000) / 1000; // Total TTC de la ligne
+      return [l.designation, l.qty, sansDT(prixTtcCatalogue), l.remise_pct ? `${Number(l.remise_pct)}%` : '—', sansDT(prixApresRemise), sansDT(totalTtc)];
     });
     const baseTva = Number(f.total_ht) + Number(f.fodec_montant || 0);
     // Total remise = ce que la remise par ligne a fait économiser au client.
@@ -6703,10 +6702,10 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       numero: f.numero, titre: 'Facture',
       refs: [['N°', f.numero], ['Date', fmtDate(f.date_emission)]],
       client: clientSpec(f.client_id, f.client_nom, f.statut === 'annulee' ? 'ANNULÉE' : ''),
-      colonnes: [{ label: 'Désignation' }, { label: 'Qté', num: 1 }, { label: 'Prix TTC catalogue', num: 1 }, { label: 'Remise (%)', num: 1 },
-        { label: 'Prix TTC facturé', num: 1 }, { label: 'PU HT (facturé)', num: 1 }, { label: 'Total HT', num: 1 }],
+      colonnes: [{ label: 'Produit' }, { label: 'Qté', num: 1 }, { label: 'Prix TTC', num: 1 }, { label: 'Remise', num: 1 },
+        { label: 'Prix après Remise', num: 1 }, { label: 'Total TTC', num: 1 }],
       lignes,
-      piedLignes: [String(f.lignes.length), `${f.tva_rate},00`, '', sansDT(f.total_ht)],
+      piedLignes: [String(f.lignes.length), '', sansDT(f.lignes.reduce((t, l) => t + Number(l.unit_price) * Number(l.qty), 0))],
       bas: {
         tva: { entetes: ['Base', 'Taux TVA', 'Montant TVA'], lignes: [[sansDT(baseTva), `${f.tva_rate},000`, sansDT(f.montant_tva)]] },
         totaux: [...(totalRemise > 0 ? [['Total remise', `−${sansDT(totalRemise)}`]] : []), ['Total HT', sansDT(f.total_ht)], ['FODEC', sansDT(f.fodec_montant)],
