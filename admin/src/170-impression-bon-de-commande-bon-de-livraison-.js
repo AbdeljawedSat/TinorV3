@@ -28,13 +28,18 @@
     w.document.close();
     setTimeout(() => { try { w.focus(); w.print(); } catch {} }, 300);
   }
+  // Remarques du bon de commande : n° de lot de chaque produit, puis les notes de la commande.
+  function remarquesBonCommande(c) {
+    const lignes = [...(c.lignes || []).filter(l => l.numero_lot).map(l => `Lot ${esc(l.numero_lot)} — ${esc(l.produit_nom)}`), ...(c.notes ? [esc(c.notes)] : [])];
+    return lignes.length ? `Remarques :\n${lignes.join('\n')}` : 'Remarques';
+  }
   async function imprimerBonCommande(id, format = 'pdf') {
     try {
       const c = await apiFetch(`/commandes/${id}`);
       imprimerDocumentVente({ titre: 'Bon de commande', numero: c.numero, date: c.date_iso, refs: [], client: { id: c.client_id, nom: c.client_nom },
-        entetes: [['Produit'], ['Qté', 1], ['Prix TTC', 1], ['Remise', 1], ['Total TTC', 1]],
-        lignes: (c.lignes || []).map(l => [esc(l.produit_nom) + (l.free_units ? ` (+${l.free_units} offert${l.free_units > 1 ? 's' : ''})` : ''), Number(l.qty), fmtDT(l.unit_price).replace(' DT', ''), l.remise_pct ? `${Number(l.remise_pct)} %` : '—', fmtDT(l.total).replace(' DT', '')]),
-        totaux: [['Net à payer', fmtDT(c.total).replace(' DT', ''), true]], montant: c.total, mentions: c.notes ? esc(c.notes) : 'Remarques',
+        entetes: [['Produit'], ['Qté', 1], ['Prix TTC', 1], ['Remise', 1], ['Prix après Remise', 1], ['Total TTC', 1]],
+        lignes: (c.lignes || []).map(l => [esc(l.produit_nom) + (l.free_units ? ` (+${l.free_units} offert${l.free_units > 1 ? 's' : ''})` : ''), Number(l.qty), fmtDT(l.prix_detail || l.unit_price).replace(' DT', ''), l.remise_pct ? `${Number(l.remise_pct)}%` : '—', fmtDT(l.unit_price).replace(' DT', ''), fmtDT(l.total).replace(' DT', '')]),
+        totaux: [['Net à payer', fmtDT(c.total).replace(' DT', ''), true]], montant: c.total, mentions: remarquesBonCommande(c),
         signatures: ['Pour Les Jardins de Jerba', 'Bon pour accord — le client (date, signature)'] }, format);
     } catch (err) { notifier(err.message, 'erreur'); }
   }
