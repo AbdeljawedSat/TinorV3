@@ -29,8 +29,8 @@
       numero: f.numero, titre: 'Facture',
       refs: [['N°', f.numero], ['Date', fmtDate(f.date_emission)]],
       client: clientSpec(f.client_id, f.client_nom, f.statut === 'annulee' ? 'ANNULÉE' : ''),
-      colonnes: [{ label: 'Désignation' }, { label: 'Qté', num: 1 }, { label: 'Prix TTC catalogue', num: 1 }, { label: 'Remise (%)', num: 1 },
-        { label: 'Prix TTC facturé', num: 1 }, { label: 'PU HT (facturé)', num: 1 }, { label: 'Total HT', num: 1 }],
+      colonnes: [{ label: 'Désignation' }, { label: 'Qté', num: 1 }, { label: 'Prix TTC', num: 1 }, { label: 'Remise (%)', num: 1 },
+        { label: 'Prix TTC après remise', num: 1 }, { label: 'PU HT', num: 1 }, { label: 'Total HT', num: 1 }],
       lignes,
       piedLignes: [String(f.lignes.length), `${f.tva_rate},00`, '', sansDT(f.total_ht)],
       bas: {
