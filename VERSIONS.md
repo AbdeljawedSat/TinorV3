@@ -6,6 +6,7 @@
 | **Statut 2** — V3.2 (archive) | branche **`archive/statut-2`** (commit `4df5c34`) · APK : version GitHub `android-v5` | Péremption FEFO, inventaires, étiquettes QR, cohérence du stock, base MySQL 8, application Android, pressage multi-graines, contraintes de cohérence |
 | **V4.0** — version actuelle | branche `main` · APK : prochaine version GitHub `android-vN` | Sécurité (droits par rôle, journal d'audit), fiabilité (restauration testée, tests automatiques), qualité des lots, rappel de lot, coûts et marges, paiements fournisseurs, e-mail des factures, numérotation configurable (voir ci-dessous) |
 | **V3.3** | tag/commits avant la V4 | Refonte de l'interface (voir plus bas) |
+| **V4.0 (archive)** | `archive/tinor-v4.0.zip` | Copie de la V4.0 au commit 5c7c7c1 (22 oct. 2026), sans le dossier `archive/` |
 
 Télécharger une archive : sur GitHub, choisir la branche `archive/statut-2` puis **Code → Download ZIP**,
 ou `https://github.com/AbdeljawedSat/TinorV3/archive/refs/heads/archive/statut-2.zip` (connecté à GitHub si le dépôt est privé).
