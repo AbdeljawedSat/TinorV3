@@ -10,7 +10,7 @@
       <div id="commandeLignesLockedNote" class="structLocked" style="display:none;">Les lignes sont figées une fois la commande enregistrée (déjà répercutées sur le stock) — seules les notes restent modifiables.</div>
       <input type="hidden" id="commandeId">
       <label class="formLbl">Client</label>
-      <select id="commandeClient" class="formInput"></select>
+      <div style="display:flex; gap:8px; align-items:center;"><select id="commandeClient" class="formInput" style="flex:1;"></select><button type="button" class="btnGhost" id="commandeNouveauClientBtn" style="white-space:nowrap;">＋ Nouveau client</button></div>
       <label class="formLbl">Statut initial</label>
       <select id="commandeStatutInitial" class="formInput">
         <option value="en_attente">En attente</option>

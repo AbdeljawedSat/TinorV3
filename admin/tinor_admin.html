@@ -376,7 +376,8 @@
     .search{width:140px;}
     .content{padding:18px 16px 50px;}
   }
-
+  /* La fiche client ouverte depuis « Nouvelle commande » doit s'afficher au-dessus de la commande. */
+  #clientModalOverlay{z-index:60;}
   /* ---------- Identité des rubriques (V3.3, ensemble A) ---------- */
   /* Couleurs claires des rubriques sur le menu sombre */
   .navGroup[data-rubrique="ventes"]{--r:#7DB8E0;} .navGroup[data-rubrique="production"]{--r:#A9C77A;}
@@ -2814,7 +2815,7 @@
       <div id="commandeLignesLockedNote" class="structLocked" style="display:none;">Les lignes sont figées une fois la commande enregistrée (déjà répercutées sur le stock) — seules les notes restent modifiables.</div>
       <input type="hidden" id="commandeId">
       <label class="formLbl">Client</label>
-      <select id="commandeClient" class="formInput"></select>
+      <div style="display:flex; gap:8px; align-items:center;"><select id="commandeClient" class="formInput" style="flex:1;"></select><button type="button" class="btnGhost" id="commandeNouveauClientBtn" style="white-space:nowrap;">＋ Nouveau client</button></div>
       <label class="formLbl">Statut initial</label>
       <select id="commandeStatutInitial" class="formInput">
         <option value="en_attente">En attente</option>
@@ -4912,7 +4913,9 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     document.getElementById('clientNotes').value = c && c.notes ? c.notes : '';
     document.getElementById('clientModalOverlay').classList.add('open');
   }
-  function closeClientModal() { document.getElementById('clientModalOverlay').classList.remove('open'); }
+  // Fiche client ouverte depuis « Nouvelle commande » : après l'enregistrement, le client créé est choisi dans la commande.
+  let CLIENT_POUR_COMMANDE = false;
+  function closeClientModal() { CLIENT_POUR_COMMANDE = false; document.getElementById('clientModalOverlay').classList.remove('open'); }
 
   async function saveClient() {
     const id = document.getElementById('clientId').value;
@@ -4930,11 +4933,20 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     };
     if (!payload.nom) { errEl.textContent = 'Le nom est requis.'; errEl.style.display = 'block'; return; }
     try {
+      let cree = null;
       if (id) await apiFetch(`/clients/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
-      else await apiFetch('/clients', { method: 'POST', body: JSON.stringify(payload) });
+      else cree = await apiFetch('/clients', { method: 'POST', body: JSON.stringify(payload) });
+      const pourCommande = CLIENT_POUR_COMMANDE && !id;
       closeClientModal();
       APP_DATA.clients = await apiFetch('/clients');
       renderClients();
+      if (pourCommande) {
+        // Le client créé (aussi hors ligne : repéré par son nom si l'API n'a pas renvoyé d'identifiant) est choisi dans la commande.
+        const nouveau = (cree && cree.id && APP_DATA.clients.find(c => c.id === cree.id)) || [...APP_DATA.clients].reverse().find(c => c.nom === payload.nom);
+        const sel = document.getElementById('commandeClient');
+        populateSelect(sel, APP_DATA.clients, 'id', 'nom');
+        if (nouveau) { sel.value = nouveau.id; sel.dispatchEvent(new Event('change')); }
+      }
     } catch (err) { errEl.textContent = err.message; errEl.style.display = 'block'; }
   }
 
@@ -6462,6 +6474,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     document.getElementById('commandeStageAddBtn').style.display = c ? 'none' : 'inline-flex';
     document.getElementById('commandeLignesLockedNote').style.display = c ? 'block' : 'none';
     document.getElementById('commandeClient').disabled = !!c;
+    document.getElementById('commandeNouveauClientBtn').style.display = c ? 'none' : '';
     document.getElementById('commandeStatutInitial').previousElementSibling.style.display = c ? 'none' : 'block';
     document.getElementById('commandeStatutInitial').style.display = c ? 'none' : 'block';
     document.getElementById('commandeStatutInitial').value = 'confirmee';
@@ -6508,6 +6521,12 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       sel.value = client.remise_id;
     });
     updateCommandeTotalPreview();
+  });
+
+  // « ＋ Nouveau client » : crée un client sans quitter la saisie de la commande.
+  document.getElementById('commandeNouveauClientBtn').addEventListener('click', () => {
+    openClientModal(null);
+    CLIENT_POUR_COMMANDE = true;
   });
 
   async function saveCommande() {
