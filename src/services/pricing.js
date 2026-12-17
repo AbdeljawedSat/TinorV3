@@ -116,4 +116,51 @@ function computeFactureTotals(totalTTC, tvaRate, fodecRate = 1, droitTimbre = 0)
   return { totalHT, fodecMontant, montantTVA, droitTimbre, totalTTC };
 }
 
-module.exports = { AMORT, FORMATS, computeCoutRevient, getDetailPrice, computeLineTotal, computeFactureTotals, computeFactureTotalsDepuisLignes };
+
+// « Même montant que le BC » : trouve, ligne par ligne, des prix TTC après remise
+// (au millime) tels que le Net à payer de la facture — FODEC, TVA et timbre
+// compris — soit LE PLUS PROCHE possible du total du bon de commande.
+// Chaque ligne garde son prix catalogue (prix_detail) ; la remise est la même
+// pour toutes les lignes, à quelques millimes près (ajustement fin des prix).
+// lignes : [{ prix_detail, qty, free_units }] — renvoie null si le calcul n'est pas
+// possible (prix catalogue absent, unités offertes).
+function prixAuMontantCible(lignes, cible, tvaRate, fodecRate = 1, droitTimbre = 0, timbreSeuil = 1000) {
+  const ar = (x) => Math.round(Number(x) * 1000) / 1000;
+  if (!lignes.length || lignes.some(l => !(Number(l.prix_detail) > 0) || Number(l.free_units || 0) > 0 || !(Number(l.qty) > 0))) return null;
+  const f = fodecRate / 100;
+  // Le timbre s'applique si le total avant timbre atteint le seuil.
+  const S0 = (cible - droitTimbre >= timbreSeuil ? cible - droitTimbre : cible) / (1 + f);
+  const catalogue = lignes.reduce((t, l) => t + Number(l.prix_detail) * Number(l.qty), 0);
+  const r = 1 - S0 / catalogue;
+  const base = lignes.map(l => ar(Number(l.prix_detail) * (1 - r)));
+  const evaluer = (prix) => {
+    const t = computeFactureTotalsDepuisLignes(prix.map((p, i) => ({ unitPrice: p, qty: lignes[i].qty })), tvaRate, fodecRate, droitTimbre, timbreSeuil);
+    const net = ar(t.totalTTC);
+    const somme = ar(ar(t.totalHT) + ar(t.fodecMontant) + ar(t.montantTVA) + t.droitTimbre);
+    return { net, coherent: Math.abs(somme - net) < 1e-9, totaux: t };
+  };
+  const ecartRemise = (prix) => { const rs = prix.map((p, i) => 1 - p / Number(lignes[i].prix_detail)); return Math.max(...rs) - Math.min(...rs); };
+  // Recherche fine : ±4 millimes par ligne (jusqu'à 4 lignes ; au-delà, prix uniformes).
+  const decalages = lignes.length <= 4 ? [-4, -3, -2, -1, 0, 1, 2, 3, 4] : [0];
+  let meilleur = null;
+  const parcourir = (i, prix, nbDecalage) => {
+    if (i === lignes.length) {
+      const e = evaluer(prix);
+      // Un net dont les composants ne s'additionnent pas (au millime) coûte 5 millimes de pénalité.
+      const cout = Math.abs(e.net - ar(cible)) + (e.coherent ? 0 : 0.005);
+      const cle = [cout, ecartRemise(prix), nbDecalage];
+      if (!meilleur || cle[0] < meilleur.cle[0] - 1e-9 || (Math.abs(cle[0] - meilleur.cle[0]) < 1e-9 && (cle[1] < meilleur.cle[1] - 1e-12 || (Math.abs(cle[1] - meilleur.cle[1]) < 1e-12 && cle[2] < meilleur.cle[2])))) {
+        meilleur = { cle, prix: prix.slice(), net: e.net, totaux: e.totaux };
+      }
+      return;
+    }
+    for (const d of decalages) { prix.push(ar(base[i] + d / 1000)); parcourir(i + 1, prix, nbDecalage + Math.abs(d)); prix.pop(); }
+  };
+  parcourir(0, [], 0);
+  return {
+    net: meilleur.net, ecart: ar(meilleur.net - cible), totaux: meilleur.totaux,
+    lignes: meilleur.prix.map((p, i) => ({ unit_price: p, remise_pct: Math.round((1 - p / Number(lignes[i].prix_detail)) * 10000) / 100 })),
+  };
+}
+
+module.exports = { prixAuMontantCible, AMORT, FORMATS, computeCoutRevient, getDetailPrice, computeLineTotal, computeFactureTotals, computeFactureTotalsDepuisLignes };

@@ -6,7 +6,7 @@
 // enregistre la sortie physique, éventuellement en plusieurs fois. Le reliquat
 // non livré peut être « soldé » : il revient alors en stock.
 const { nextNumero, decrementerLot, LOT_DISPONIBLE } = require('./lotService');
-const { computeFactureTotalsDepuisLignes } = require('./pricing');
+const { computeFactureTotalsDepuisLignes, prixAuMontantCible } = require('./pricing');
 const { StockInsuffisant } = require('../db/transaction');
 
 const ar = (x) => Math.round(Number(x) * 1000) / 1000;
@@ -86,7 +86,7 @@ async function majStatutLivraison(pool, commandeId) {
 
 // Émet la facture (numéro légal FAC-…) d'une commande. Ce qui n'a pas encore été
 // livré l'est par un bon de livraison automatique : facture = marchandise livrée.
-async function emettreFacture(pool, { commande_id, tva_rate, employe_id }) {
+async function emettreFacture(pool, { commande_id, tva_rate, employe_id, montant_bc = false }) {
   const commande = (await pool.query(
     `SELECT c.*, cl.nom AS client_nom FROM commandes c LEFT JOIN clients cl ON cl.id = c.client_id WHERE c.id = $1 FOR UPDATE`, [commande_id])).rows[0];
   if (!commande) throw new ErreurVente('Commande introuvable.', 404);
@@ -122,6 +122,17 @@ async function emettreFacture(pool, { commande_id, tva_rate, employe_id }) {
     }
   }
 
+  // « Même montant que le BC » : prix après remise recalculés pour que le Net à payer
+  // (FODEC, TVA, timbre compris) soit le plus proche du total du bon de commande.
+  // Seule la facture change ; le bon de commande garde ses prix.
+  if (montant_bc) {
+    const settings = (await pool.query('SELECT * FROM settings WHERE id = 1')).rows[0] || {};
+    const cible = ar(lignes.reduce((s, l) => s + Number(l.total), 0));
+    const aj = prixAuMontantCible(lignes.map(l => ({ prix_detail: l.prix_detail, qty: l.qty, free_units: l.free_units })), cible,
+      tva_rate ?? settings.tva ?? 19, settings.fodec_rate ?? 1, Number(settings.droit_timbre ?? 1), Number(settings.timbre_seuil ?? 1000));
+    if (!aj) throw new ErreurVente('« Même montant que le BC » est impossible : une ligne n\'a pas de prix catalogue ou la commande contient des unités offertes.', 400);
+    lignes = lignes.map((l, i) => ({ ...l, unit_price: aj.lignes[i].unit_price, total: ar(aj.lignes[i].unit_price * Number(l.qty)), remise_pct: aj.lignes[i].remise_pct }));
+  }
   const t = await totauxDepuisLignes(pool, lignes.map(l => ({ unitPrice: l.unit_price, qty: l.qty })), tva_rate);
   const numero = await nextNumero(pool, 'facture_seq', 'FAC', { p1: commande.numero });
   const fac = await pool.query(
