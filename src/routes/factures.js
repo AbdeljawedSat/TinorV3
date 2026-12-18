@@ -73,7 +73,7 @@ module.exports = function (pool) {
     try {
       const { commande_id, tva_rate } = req.body;
       if (!commande_id) return res.status(400).json({ error: 'commande_id est requis.' });
-      res.status(201).json(await emettreFacture(pool, { commande_id, tva_rate, employe_id: req.body.employe_id }));
+      res.status(201).json(await emettreFacture(pool, { commande_id, tva_rate, employe_id: req.body.employe_id, montant_bc: req.body.montant_bc === true }));
     } catch (err) { next(err); }
   }));
 

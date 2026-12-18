@@ -123,9 +123,9 @@
   async function exportFactureDocx(factureId) { exporterDocument(specFacture(await apiFetch(`/factures/${factureId}`)), 'docx'); }
   async function exportFactureXlsx(factureId) { exporterDocument(specFacture(await apiFetch(`/factures/${factureId}`)), 'xlsx'); }
 
-  async function emettreFacture(commandeId) {
+  async function emettreFacture(commandeId, { montantBc = false } = {}) {
     try {
-      await apiFetch('/factures', { method: 'POST', body: JSON.stringify({ commande_id: commandeId }) });
+      await apiFetch('/factures', { method: 'POST', body: JSON.stringify({ commande_id: commandeId, montant_bc: montantBc }) });
       await rafraichirVentes(); // la facture peut créer un BL automatique ; compteurs et fil de la vente suivent
     } catch (err) { notifier(err.message, 'erreur'); }
   }
