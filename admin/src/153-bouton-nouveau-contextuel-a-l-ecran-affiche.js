@@ -170,8 +170,16 @@
   let COMMANDES_FILTER = '';
   // « Payée » n'est pas choisi à la main : il suit l'encaissement de la facture.
   const STATUTS_COMMANDE = { en_attente: 'En attente', confirmee: 'Confirmée', livree: 'Livrée' };
+  // Bénéfice net de chaque BC (administrateur seulement) : chargé une fois par jeu de données.
+  let BENEF_CMD = {}, BENEF_CMD_REF = null;
   function renderCommandes() {
     const body = document.getElementById('commandesBody');
+    const avecBenefice = typeof isGerant === 'function' && isGerant();
+    document.getElementById('thBeneficeCmd').style.display = avecBenefice ? '' : 'none';
+    if (avecBenefice && BENEF_CMD_REF !== APP_DATA.commandes) {
+      BENEF_CMD_REF = APP_DATA.commandes;
+      apiFetch('/couts/benefices-commandes').then(m => { BENEF_CMD = m; renderCommandes(); }).catch(() => {});
+    }
 
     let rows = COMMANDES_FILTER ? APP_DATA.commandes.filter(c => c.statut === COMMANDES_FILTER) : APP_DATA.commandes;
     const texte = normaliserRecherche(document.getElementById('commandesFilterTexte')?.value || '');
@@ -184,7 +192,7 @@
 
     document.getElementById('commandesCount').textContent = `${rows.length} commande${rows.length > 1 ? 's' : ''}`;
     if (!rows.length) {
-      body.innerHTML = `<tr><td colspan="6" class="videAction">${APP_DATA.commandes.length ? 'Aucune commande pour ce filtre.' : 'Aucune commande pour le moment.'}<br>
+      body.innerHTML = `<tr><td colspan="7" class="videAction">${APP_DATA.commandes.length ? 'Aucune commande pour ce filtre.' : 'Aucune commande pour le moment.'}<br>
         ${APP_DATA.commandes.length ? `<button class="btnGhost" onclick="document.getElementById('commandesFilterResetBtn').click(); choisirVue('commandes', 'toutes');">Effacer les filtres</button>` : ''}
         <button class="btnPrimary" onclick="NOUVEAU_HANDLERS.commandes()">＋ Nouvelle commande</button></td></tr>`;
       return;
@@ -205,6 +213,7 @@
           ${c.proforma_numero ? `<span class="rowMeta" title="Facture en attente">${esc(c.proforma_numero)}</span>` : ''}
         </div></td>
         <td class="num">${fmtDT(c.total)}</td>
+        ${avecBenefice ? `<td class="num">${BENEF_CMD[c.id] && BENEF_CMD[c.id].benefice !== null ? `<b>${fmtDT(BENEF_CMD[c.id].benefice)}</b>${BENEF_CMD[c.id].sans_cout ? ` <span class="pill warn" title="${BENEF_CMD[c.id].sans_cout} ligne(s) sans coût connu : non comptées">!</span>` : ''}` : '<span class="rowMeta">—</span>'}</td>` : ''}
         <td class="rowActions">
           ${etape ? `<button class="rowActionBtn principal" title="Prochaine étape" onclick="etapeCommande(${c.id})">${etape.court} →</button>`
             : `<span class="rowMeta">${c.statut === 'annulee' ? 'Annulée' : c.statut === 'payee' ? 'Payée' : dejaFacturee ? 'Facturée' : ''}</span>`}

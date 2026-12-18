@@ -157,6 +157,8 @@
       actif: document.getElementById('produitActif').checked,
       bio_eligible: document.getElementById('produitBio').checked,
     };
+    const ficheCout = ficheDepuisFormulaire();
+    if (ficheCout !== undefined) payload.cout_fiche = ficheCout;
     if (!payload.nom || !payload.categorie_id || !payload.unite_id) {
       errEl.textContent = 'Nom, catégorie et unité sont requis.'; errEl.style.display = 'block'; return;
     }

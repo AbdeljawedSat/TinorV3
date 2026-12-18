@@ -9,24 +9,28 @@
     const tuile = (titre, val, sous = '') => `<div class="kpiCard"><div class="lbl">${titre}</div><div class="val num">${val}</div><div class="delta" style="${sous ? '' : 'display:none;'}">${sous}</div></div>`;
     document.getElementById('mgKpi').innerHTML = tuile("Chiffre d'affaires HT", fmtDT(t.ca_ht), t.avoirs_ht ? `dont avoirs à déduire : ${fmtDT(t.avoirs_ht)}` : '')
       + tuile('Coût des marchandises', fmtDT(t.cout)) + tuile('Marge', fmtDT(t.marge), t.marge_pct === null ? '' : `${fmtNum(t.marge_pct, 1)} % du CA à coût connu`)
+      + tuile('Charges + transport', fmtDT(t.charges + t.transport), `charges ${fmtDT(t.charges)} · transport ${fmtDT(t.transport)}`)
+      + tuile('Bénéfice net', fmtDT(t.benefice_net), t.benefice_net_pct === null ? '' : `${fmtNum(t.benefice_net_pct, 1)} % du CA à coût connu`)
       + tuile('Sans coût connu', fmtDT(t.ca_sans_cout), `${fmtNum(t.quantite_sans_cout, 2)} unité(s) — à renseigner`);
     document.getElementById('mgBody').innerHTML = r.groupes.map(g => `<tr><td>${esc(g.nom)}</td><td class="num">${fmtNum(g.quantite, 2)}</td><td class="num">${fmtDT(g.ca_ht)}</td>
-      <td class="num">${fmtDT(g.cout)}</td><td class="num"><b>${fmtDT(g.marge)}</b></td><td class="num">${g.marge_pct === null ? '—' : fmtNum(g.marge_pct, 1) + ' %'}</td>
+      <td class="num">${fmtDT(g.cout)}</td><td class="num">${fmtDT(g.marge)}</td><td class="num">${fmtDT(g.charges + g.transport)}</td><td class="num"><b>${fmtDT(g.benefice_net)}</b></td><td class="num">${g.benefice_net_pct === null ? '—' : fmtNum(g.benefice_net_pct, 1) + ' %'}</td>
       <td>${g.quantite_sans_cout > 0 ? `<span class="pill warn">${fmtNum(g.quantite_sans_cout, 2)} sans coût</span>` : '<span class="pill good">oui</span>'}</td></tr>`).join('')
-      || '<tr><td colspan="7" class="rowMeta" style="text-align:center; padding:22px;">Aucune livraison sur cette période.</td></tr>';
+      || '<tr><td colspan="9" class="rowMeta" style="text-align:center; padding:22px;">Aucune livraison sur cette période.</td></tr>';
     document.getElementById('mgNote').textContent = r.note;
     const f = await apiFetch('/couts/frais');
     document.getElementById('frPresse').value = f.frais_presse; document.getElementById('frFiltration').value = f.frais_filtration;
     document.getElementById('frMelange').value = f.frais_melange; document.getElementById('frCond').value = f.frais_conditionnement;
-    ['frPresse', 'frFiltration', 'frMelange', 'frCond', 'frEnregistrer'].forEach(id => { document.getElementById(id).disabled = !isGerant(); });
+    document.getElementById('frChargesPct').value = f.charges_pct ?? 0; document.getElementById('frTransport').value = f.transport_unite ?? 0;
+    ['frPresse', 'frFiltration', 'frMelange', 'frCond', 'frChargesPct', 'frTransport', 'frEnregistrer'].forEach(id => { document.getElementById(id).disabled = !isGerant(); });
   }
   document.getElementById('mgGo').onclick = () => chargerMarges().catch(e => notifier(e.message, 'erreur'));
   document.getElementById('mgPar').onchange = () => chargerMarges().catch(e => notifier(e.message, 'erreur'));
   document.getElementById('frEnregistrer').onclick = async () => {
     try {
       await apiFetch('/couts/frais', { method: 'PUT', body: JSON.stringify({ frais_presse: document.getElementById('frPresse').value || 0, frais_filtration: document.getElementById('frFiltration').value || 0,
-        frais_melange: document.getElementById('frMelange').value || 0, frais_conditionnement: document.getElementById('frCond').value || 0 }) });
-      notifier("Frais d'étape enregistrés.", 'succes'); chargerMarges();
+        frais_melange: document.getElementById('frMelange').value || 0, frais_conditionnement: document.getElementById('frCond').value || 0,
+        charges_pct: document.getElementById('frChargesPct').value || 0, transport_unite: document.getElementById('frTransport').value || 0 }) });
+      notifier("Frais, charges et transport enregistrés.", 'succes'); chargerMarges();
     } catch (e) { notifier(e.message, 'erreur'); }
   };
 

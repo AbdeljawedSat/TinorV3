@@ -34,9 +34,24 @@
       const lignes = (c.lignes || []).map(l => `<tr><td>${esc(l.produit_nom)}${l.free_units ? ` <span class="rowMeta">(+${l.free_units} offert${l.free_units > 1 ? 's' : ''})</span>` : ''}
         <div class="rowMeta" style="font-size:11px;">${l.numero_lot ? 'Lot ' + esc(l.numero_lot) : '<span style="color:var(--warn);">En attente de conditionnement</span>'}${l.remise_nom ? ' · ' + esc(l.remise_nom) : ''}</div></td>
         <td class="num">${l.qty}</td><td class="num">${Number(l.qty_livree || 0)}</td><td class="num">${fmtDT(l.unit_price)}</td><td class="num">${fmtDT(l.total)}</td></tr>`).join('');
+      // Bénéfice net (administrateur seulement) : prix TTC → HT − coût du lot − charges − transport.
+      let benefice = '';
+      if (isGerant()) {
+        try {
+          const b = await apiFetch(`/couts/benefice-commande/${id}`), t = b.total;
+          const lg = b.lignes.map(l => `<tr><td>${esc(l.produit_nom)}</td><td class="num">${l.qty}</td><td class="num">${fmtDT(l.prix_ttc)}</td><td class="num">${fmtDT(l.prix_ht)}</td>
+            <td class="num">${l.cout_unitaire === null ? '<span class="pill warn">sans coût</span>' : fmtDT(l.cout_unitaire)}</td><td class="num">${fmtDT(l.charges + l.transport)}</td>
+            <td class="num"><b>${l.benefice === null ? '—' : fmtDT(l.benefice)}</b></td></tr>`).join('');
+          benefice = `<div class="ficheBloc"><h3>Bénéfice net <span class="rowMeta">(après charges ${fmtNum(b.charges_pct, 2)} % et transport ${fmtDT(b.transport_unite)}/unité)</span></h3>
+            <table><thead><tr><th>Produit</th><th class="num">Qté</th><th class="num">Prix TTC</th><th class="num">Prix HT</th><th class="num">Coût unit.</th><th class="num">Charges + transport</th><th class="num">Bénéfice</th></tr></thead><tbody>${lg}</tbody></table>
+            <div class="ficheTotaux"><span class="fort">Bénéfice net du BC</span><span class="fort num">${fmtDT(t.benefice)}${t.benefice_pct === null ? '' : ` · ${fmtNum(t.benefice_pct, 1)} %`}</span></div>
+            ${t.lignes_sans_cout ? `<div class="rowMeta" style="margin-top:6px;">${t.lignes_sans_cout} ligne(s) sans coût connu : non comptées dans ce total.</div>` : ''}</div>`;
+        } catch (e) { benefice = ''; }
+      }
       const corps = `
         <div class="ficheBloc"><h3>Lignes</h3><table><thead><tr><th>Produit</th><th class="num">Qté</th><th class="num">Livré</th><th class="num">Prix TTC</th><th class="num">Total</th></tr></thead><tbody>${lignes}</tbody></table>
           <div class="ficheTotaux"><span class="fort">Total TTC</span><span class="fort num">${fmtDT(c.total)}</span></div></div>
+        ${benefice}
         ${chaineDocumentsHtml(c, c.numero)}
         ${c.notes ? `<div class="ficheBloc"><h3>Notes</h3><div class="ficheNotes">${esc(c.notes)}</div></div>` : ''}`;
       afficherFiche('Commande', esc(c.numero), `${pastilleVente(c.statut)}<span>${esc(c.client_nom || '—')}</span><span>${fmtDate(c.date_iso)}</span>`, corps, 'commandesBody', id);

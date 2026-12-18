@@ -25,6 +25,7 @@
     document.getElementById('produitPrix').value = p && p.prix_vente != null ? p.prix_vente : '';
     document.getElementById('produitStockMin').value = p && p.stock_min != null ? p.stock_min : '';
     document.getElementById('produitCoutStandard').value = p && p.cout_standard != null ? p.cout_standard : '';
+    chargerFicheCout(p);
     document.getElementById('produitVendable').checked = p ? !!p.vendable : false;
     document.getElementById('produitAchetable').checked = p ? !!p.achetable : false;
     document.getElementById('produitFabriquable').checked = p ? !!p.fabriquable : false;
@@ -73,3 +74,31 @@
     produitUniteAutoGeneree = String(uniteUnitaire.id);
   });
 
+
+  // ---------- Fiche de coût de revient d'un produit (administrateur) ----------
+  const FICHE_IDS = { matiere: 'ficheMatiere', transport_achat: 'ficheTransportAchat', ouvrier: 'ficheOuvrier', electricite: 'ficheElectricite',
+    amortissement: 'ficheAmortissement', emballage: 'ficheEmballage', conditionnement: 'ficheConditionnement', vente: 'ficheVente' };
+  function chargerFicheCout(p) {
+    const zone = document.getElementById('produitFicheCout');
+    zone.style.display = isGerant() ? 'block' : 'none';
+    let f = {}; try { f = p && p.cout_fiche ? JSON.parse(p.cout_fiche) : {}; } catch (e) { f = {}; }
+    for (const [k, id] of Object.entries(FICHE_IDS)) document.getElementById(id).value = f[k] ? f[k] : '';
+    majTotalFiche();
+  }
+  function ficheDepuisFormulaire() {
+    if (!isGerant()) return undefined; // le serveur garde la fiche existante
+    const f = {}; for (const [k, id] of Object.entries(FICHE_IDS)) f[k] = document.getElementById(id).value;
+    return f;
+  }
+  function majTotalFiche() {
+    const f = ficheDepuisFormulaire() || {};
+    const total = ['matiere', 'transport_achat', 'ouvrier', 'electricite', 'amortissement', 'emballage', 'conditionnement'].reduce((t, k) => t + (Number(f[k]) || 0), 0);
+    document.getElementById('ficheTotal').textContent = fmtNum(total, 3);
+    const prix = Number(document.getElementById('produitPrix').value), tva = Number((APP_DATA.settings && APP_DATA.settings.tva) || 19);
+    const vente = Number(f.vente) || 0;
+    document.getElementById('ficheBenefice').textContent = prix > 0 && total > 0 ? `${fmtNum(prix / (1 + tva / 100) - total - vente, 3)} DT (HT ${fmtNum(prix / (1 + tva / 100), 3)})` : '—';
+    if (total > 0) { const c = document.getElementById('produitCoutStandard'); c.value = total.toFixed(3); c.readOnly = true; }
+    else document.getElementById('produitCoutStandard').readOnly = false;
+  }
+  document.querySelectorAll('.ficheIn').forEach(i => i.addEventListener('input', majTotalFiche));
+  document.getElementById('produitPrix').addEventListener('input', majTotalFiche);

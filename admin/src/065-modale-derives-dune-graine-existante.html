@@ -60,6 +60,20 @@
       <input type="number" step="0.001" id="produitStockMin" class="formInput">
       <label class="formLbl">Coût standard HT (DT par unité) <span class="rowMeta">— sert au calcul des marges pour une matière première sans prix d'achat enregistré</span></label>
       <input type="number" step="0.001" min="0" id="produitCoutStandard" class="formInput">
+      <div id="produitFicheCout" style="display:none; border:1px solid var(--line, #e3d9bf); border-radius:8px; padding:10px 12px; margin:6px 0 12px;">
+        <div class="rowMeta"><b>Fiche de coût de revient</b> (DT HT <b>par unité</b> vendue — par flacon pour un flacon). Tout est modifiable ; remplie, elle remplace le coût du lot pour le calcul du bénéfice.</div>
+        <div class="numCtx" style="margin-top:8px; align-items:end; flex-wrap:wrap;">
+          <div><label>A. Matière première</label><input type="number" step="any" min="0" id="ficheMatiere" class="formInput ficheIn" style="width:120px"></div>
+          <div><label>A. Transport d'achat</label><input type="number" step="any" min="0" id="ficheTransportAchat" class="formInput ficheIn" style="width:120px"></div>
+          <div><label>B. Ouvrier</label><input type="number" step="any" min="0" id="ficheOuvrier" class="formInput ficheIn" style="width:120px"></div>
+          <div><label>B. Électricité</label><input type="number" step="any" min="0" id="ficheElectricite" class="formInput ficheIn" style="width:120px"></div>
+          <div><label>B. Amortissement</label><input type="number" step="any" min="0" id="ficheAmortissement" class="formInput ficheIn" style="width:120px"></div>
+          <div><label>C. Emballage</label><input type="number" step="any" min="0" id="ficheEmballage" class="formInput ficheIn" style="width:120px"></div>
+          <div><label>D. Conditionnement</label><input type="number" step="any" min="0" id="ficheConditionnement" class="formInput ficheIn" style="width:120px"></div>
+          <div><label>E. Frais de vente / transport client</label><input type="number" step="any" min="0" id="ficheVente" class="formInput ficheIn" style="width:120px"></div>
+        </div>
+        <div class="rowMeta" style="margin-top:8px;">Coût de revient (A+B+C+D) : <b id="ficheTotal">0,000</b> DT · bénéfice par unité au prix de vente : <b id="ficheBenefice">—</b></div>
+      </div>
       <div class="rowMeta" style="margin:-4px 0 12px;">Une alerte apparaît au Tableau de bord si le stock total disponible passe sous ce seuil.</div>
       <div style="display:flex; gap:16px; margin-top:6px; flex-wrap:wrap;">
         <label class="chkLbl"><input type="checkbox" id="produitVendable"> Vendable</label>

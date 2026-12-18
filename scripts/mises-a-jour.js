@@ -64,6 +64,18 @@ async function appliquerMisesAJour(conn, journal = console.log) {
   for (const col of ['frais_presse', 'frais_filtration', 'frais_melange', 'frais_conditionnement']) {
     if (!(await colonneExiste(conn, 'settings', col))) await conn.query(`ALTER TABLE settings ADD COLUMN ${col} DECIMAL(10,4) NOT NULL DEFAULT 0`);
   }
+  // V4 — bénéfice net : charges (% du CA HT) et transport (DT par unité vendue), à déduire de la marge.
+  for (const [col, type] of [['charges_pct', 'DECIMAL(6,3) NOT NULL DEFAULT 0'], ['transport_unite', 'DECIMAL(10,4) NOT NULL DEFAULT 0']]) {
+    if (!(await colonneExiste(conn, 'settings', col))) {
+      await conn.query(`ALTER TABLE settings ADD COLUMN ${col} ${type}`);
+      journal(`✓ Mise à jour : settings.${col} ajoutée (bénéfice net).`);
+    }
+  }
+  // V4 — fiche de coût de revient par produit (matière + transport d'achat, ouvrier, électricité, amortissement, emballage, conditionnement, frais de vente).
+  if (!(await colonneExiste(conn, 'produits', 'cout_fiche'))) {
+    await conn.query('ALTER TABLE produits ADD COLUMN cout_fiche TEXT NULL');
+    journal('✓ Mise à jour : produits.cout_fiche ajoutée (fiche de coût par produit).');
+  }
   if (!(await colonneExiste(conn, 'clients', 'email'))) {
     await conn.query('ALTER TABLE clients ADD COLUMN email VARCHAR(150) NULL');
     journal('✓ Mise à jour : clients.email ajoutée (envoi des factures par e-mail).');
