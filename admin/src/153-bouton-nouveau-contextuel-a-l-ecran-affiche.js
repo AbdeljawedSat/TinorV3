@@ -236,6 +236,7 @@
       if (!dejaFacturee) {
         items.push({ label: c.proforma_id ? `📝 Facture en attente ${c.proforma_numero}` : '📝 Préparer une facture en attente (pro forma)', action: () => facturerEnAttente(id) });
         items.push({ label: '🧾 Émettre la facture', action: () => emettreFacture(id) });
+        items.push({ label: '🧾 Émettre la facture — même montant que le BC', action: () => emettreFacture(id, { montantBc: true }) });
       }
       // Une fois facturée, le statut suit les documents (facture, paiements) ;
       // après une livraison, impossible de revenir à « en attente » / « confirmée ».
