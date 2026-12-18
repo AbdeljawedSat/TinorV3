@@ -55,6 +55,38 @@ async function coutDuLot(pool, lotId, ctx, profondeur = 0) {
   return r;
 }
 
+// Charges (% du CA HT) et transport (DT par unité vendue) à déduire de la marge — réservé à l'administrateur côté API.
+async function lireChargesTransport(pool) {
+  const s = (await pool.query('SELECT charges_pct, transport_unite, tva FROM settings WHERE id = 1')).rows[0] || {};
+  return { charges_pct: Number(s.charges_pct || 0), transport_unite: Number(s.transport_unite || 0), tva: Number(s.tva ?? 19) };
+}
+
+// Coût unitaire (HT) de la marchandise d'une ligne de commande : lot de la ligne, sinon lots des bons de livraison émis, sinon coût standard du produit, sinon inconnu.
+async function coutUnitaireLigne(pool, ligne, ctx) {
+  if (ligne.lot_id) { const c = await coutDuLot(pool, ligne.lot_id, ctx); if (c.cout !== null) return c.cout; }
+  const bl = (await pool.query(`SELECT bll.lot_id, bll.qty FROM bl_lignes bll JOIN bons_livraison b ON b.id = bll.bl_id AND b.statut = 'emis' WHERE bll.commande_ligne_id = $1`, [ligne.id])).rows;
+  let q = 0, tot = 0;
+  for (const b of bl) { if (!b.lot_id) return null; const c = await coutDuLot(pool, b.lot_id, ctx); if (c.cout === null) return null; q += Number(b.qty); tot += Number(b.qty) * c.cout; }
+  if (q > 0) return tot / q;
+  // Pas encore de lot (BC non livré) : coût standard de la fiche produit, à défaut inconnu.
+  if (ligne.produit_id) {
+    const std = (await pool.query('SELECT cout_standard FROM produits WHERE id = $1', [ligne.produit_id])).rows[0];
+    if (std && Number(std.cout_standard) > 0) return Number(std.cout_standard);
+  }
+  return null;
+}
+
+// Bénéfice net d'une ligne : prix TTC → HT, moins coût, charges et transport. Les unités offertes coûtent mais ne rapportent rien.
+function beneficeLigne(ligne, coutUnitaire, tva, params) {
+  const r3 = (x) => Math.round(x * 1000) / 1000;
+  const qty = Number(ligne.qty), offertes = Number(ligne.free_units || 0), unites = qty + offertes;
+  const prixTtc = Number(ligne.unit_price), prixHt = prixTtc / (1 + tva / 100);
+  const ca = qty * prixHt, charges = ca * params.charges_pct / 100, transport = unites * params.transport_unite;
+  if (coutUnitaire === null) return { qty, free_units: offertes, prix_ttc: r3(prixTtc), prix_ht: r3(prixHt), ca_ht: r3(ca), cout_unitaire: null, cout: null, charges: r3(charges), transport: r3(transport), benefice: null, benefice_unitaire: null };
+  const cout = unites * coutUnitaire, benefice = ca - cout - charges - transport;
+  return { qty, free_units: offertes, prix_ttc: r3(prixTtc), prix_ht: r3(prixHt), ca_ht: r3(ca), cout_unitaire: Math.round(coutUnitaire * 10000) / 10000, cout: r3(cout), charges: r3(charges), transport: r3(transport), benefice: r3(benefice), benefice_unitaire: qty > 0 ? r3(benefice / qty) : null };
+}
+
 const nouveauContexte = async (pool) => ({ memo: new Map(), frais: await lireFrais(pool) });
 
-module.exports = { coutDuLot, nouveauContexte, lireFrais, ETAPE_FRAIS };
+module.exports = { coutDuLot, nouveauContexte, lireFrais, ETAPE_FRAIS, lireChargesTransport, coutUnitaireLigne, beneficeLigne };

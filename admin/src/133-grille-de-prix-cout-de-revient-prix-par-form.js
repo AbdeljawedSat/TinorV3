@@ -50,6 +50,20 @@
           <span></span>
         </div>`).join('');
 
+      // Bénéfice net par format (administrateur seulement) : prix TTC → HT − coût du format − charges − transport.
+      const zoneBenef = document.getElementById('grilleBenefice');
+      zoneBenef.innerHTML = '';
+      if (isGerant()) {
+        try {
+          const p = await apiFetch('/couts/frais'), tva = Number(p.tva ?? 19);
+          zoneBenef.innerHTML = `<div class="rowMeta" style="margin-top:12px;"><b>Bénéfice net par format</b> (charges ${fmtNum(p.charges_pct, 2)} % du HT, transport ${fmtDT(p.transport_unite)} par flacon)</div>
+            <table><thead><tr><th>Format</th><th class="num">Prix TTC</th><th class="num">Prix HT</th><th class="num">Coût</th><th class="num">Charges + transport</th><th class="num">Bénéfice net</th></tr></thead><tbody>${FORMAT_KEYS.map(k => {
+              const f = g.formats[k], ht = f.prixDetail / (1 + tva / 100), charges = ht * p.charges_pct / 100 + Number(p.transport_unite), benef = ht - f.baseHT - charges;
+              return `<tr><td>${k}</td><td class="num">${fmtDT(f.prixDetail)}</td><td class="num">${fmtDT(ht)}</td><td class="num">${fmtDT(f.baseHT)}</td><td class="num">${fmtDT(charges)}</td><td class="num"><b style="color:${benef < 0 ? 'var(--danger, #b00020)' : 'inherit'}">${fmtDT(benef)}</b></td></tr>`;
+            }).join('')}</tbody></table>`;
+        } catch (e) { zoneBenef.innerHTML = ''; }
+      }
+
       const hist = await apiFetch(`/grille-huiles/${id}/historique`);
       document.getElementById('grilleHistoriqueList').innerHTML = hist.map(h =>
         `${fmtDate(h.date_effet)} — matière ${fmtDT(h.cout_matiere)}, rendement ${h.rendement_jour} L/j${h.note ? ' — ' + h.note : ''}`
