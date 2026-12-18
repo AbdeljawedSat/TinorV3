@@ -71,6 +71,11 @@ async function appliquerMisesAJour(conn, journal = console.log) {
       journal(`✓ Mise à jour : settings.${col} ajoutée (bénéfice net).`);
     }
   }
+  // V4 — fiche de coût de revient par produit (matière + transport d'achat, ouvrier, électricité, amortissement, emballage, conditionnement, frais de vente).
+  if (!(await colonneExiste(conn, 'produits', 'cout_fiche'))) {
+    await conn.query('ALTER TABLE produits ADD COLUMN cout_fiche TEXT NULL');
+    journal('✓ Mise à jour : produits.cout_fiche ajoutée (fiche de coût par produit).');
+  }
   if (!(await colonneExiste(conn, 'clients', 'email'))) {
     await conn.query('ALTER TABLE clients ADD COLUMN email VARCHAR(150) NULL');
     journal('✓ Mise à jour : clients.email ajoutée (envoi des factures par e-mail).');

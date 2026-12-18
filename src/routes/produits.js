@@ -3,6 +3,7 @@ const { positifOuZero, entreBornes, Invalide } = require('../services/regles');
 const { enTransaction } = require('../db/transaction');
 const { normaliser, cleGraine } = require('../services/graines');
 const { codeProduitSuivant } = require('../services/produitCode');
+const { normaliserFiche } = require('../services/couts');
 
 // Prix, coût et seuil de stock ne peuvent pas être négatifs ; TVA entre 0 et 100 %.
 function verifierProduit({ prix_vente, cout_standard, stock_min, tva }) {
@@ -24,6 +25,16 @@ function nomHuileDeGraine(nomGraine) {
 
 module.exports = function (pool) {
   const router = express.Router();
+
+  // La fiche de coût détaillée est réservée au gérant : retirée des réponses pour les autres rôles.
+  router.use((req, res, next) => {
+    if (req.user && req.user.role === 'gerant') return next();
+    const json = res.json.bind(res);
+    const nettoyer = (v) => Array.isArray(v) ? v.map(nettoyer) : (v && typeof v === 'object' && 'cout_fiche' in v ? (({ cout_fiche, ...reste }) => reste)(v) : v);
+    res.json = (corps) => json(nettoyer(corps));
+    next();
+  });
+
 
   // Liste, avec stock calculé depuis les lots (vw_stock_actuel) et infos de base.
   router.get('/', async (req, res) => {
@@ -72,13 +83,24 @@ module.exports = function (pool) {
     return (await pool.query('SELECT * FROM produits WHERE id = $1', [insertRes.insertId])).rows[0];
   }
 
+  // Fiche de coût de revient (matière, transport d'achat, ouvrier, électricité, amortissement, emballage, conditionnement, frais de vente).
+  // Remplie, elle fixe le coût standard du produit (somme des postes, hors frais de vente).
+  async function enregistrerFiche(id, entree) {
+    const f = normaliserFiche(entree);
+    await pool.query('UPDATE produits SET cout_fiche = $1 WHERE id = $2', [f.json, id]);
+    if (f.cout) await pool.query('UPDATE produits SET cout_standard = $1 WHERE id = $2', [f.cout, id]);
+  }
+
   router.post('/', async (req, res) => {
     const { nom, categorie_id, unite_id, type_article } = req.body;
     if (!nom || !categorie_id || !unite_id || !type_article) {
       return res.status(400).json({ error: 'nom, categorie_id, unite_id et type_article sont requis.' });
     }
     verifierProduit(req.body);
-    res.status(201).json(await insererProduit(pool, req.body));
+    if (req.body.cout_fiche !== undefined) normaliserFiche(req.body.cout_fiche); // refuse une fiche invalide avant d'insérer
+    const cree = await insererProduit(pool, req.body);
+    if (req.body.cout_fiche !== undefined) await enregistrerFiche(cree.id, req.body.cout_fiche);
+    res.status(201).json((await pool.query('SELECT * FROM produits WHERE id = $1', [cree.id])).rows[0]);
   });
 
   // Dérivés d'une graine : huile vrac, huile filtrée, flacons (un par format coché). Un dérivé qui existe
@@ -150,6 +172,7 @@ module.exports = function (pool) {
       bio_eligible, prix_vente, cout_standard, stock_min, tva, notes,
     } = req.body;
     verifierProduit(req.body);
+    if (req.body.cout_fiche !== undefined) normaliserFiche(req.body.cout_fiche);
     const updateRes = await pool.query(
       `UPDATE produits SET
         nom=$1, description=$2, barcode=$3, categorie_id=$4, unite_id=$5, format_id=$6, type_article=$7,
@@ -163,6 +186,7 @@ module.exports = function (pool) {
       ]
     );
     if (!updateRes.affectedRows) return res.status(404).json({ error: 'Produit introuvable.' });
+    if (req.body.cout_fiche !== undefined) await enregistrerFiche(req.params.id, req.body.cout_fiche);
     const result = await pool.query('SELECT * FROM produits WHERE id = $1', [req.params.id]);
     res.json(result.rows[0]);
   });

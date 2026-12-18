@@ -1,6 +1,6 @@
 // Coût réel par lot et marges par produit / client / mois.
 const express = require('express');
-const { coutDuLot, nouveauContexte, lireFrais, ETAPE_FRAIS, lireChargesTransport, coutUnitaireLigne, beneficeLigne } = require('../services/couts');
+const { coutDuLot, nouveauContexte, lireFrais, ETAPE_FRAIS, lireChargesTransport, coutUnitaireLigne, beneficeLigne, lireFiche } = require('../services/couts');
 const { requireRole } = require('../middleware/auth');
 
 const arrondi = (x, n = 3) => (x === null || x === undefined ? null : Math.round(Number(x) * 10 ** n) / 10 ** n);
@@ -103,7 +103,9 @@ module.exports = function (pool) {
     const total = { ca_ht: 0, cout: 0, quantite: 0, quantite_sans_cout: 0, ca_sans_cout: 0, charges: 0, transport: 0 };
     for (const l of lignes) {
       const q = Number(l.quantite), ca = q * Number(l.unit_price) / (1 + Number(l.tva) / 100);
-      const c = l.lot_id ? await coutDuLot(pool, l.lot_id, ctx) : { cout: null };
+      let c = l.lot_id ? await coutDuLot(pool, l.lot_id, ctx) : { cout: null };
+      const fiche = l.produit_id ? lireFiche((await pool.query('SELECT cout_fiche FROM produits WHERE id = $1', [l.produit_id])).rows[0]?.cout_fiche) : null;
+      if (fiche && fiche.cout > 0) c = { cout: fiche.cout }; // la fiche de coût du produit passe avant le coût du lot
       const cle = par === 'client' ? `c${l.client_id}` : par === 'mois' ? String(l.date instanceof Date ? l.date.toISOString() : l.date).slice(0, 7) : `p${l.produit_id}`;
       const nom = par === 'client' ? l.client_nom : par === 'mois' ? cle : l.produit_nom;
       const g = groupes.get(cle) || { cle, nom, quantite: 0, ca_ht: 0, cout: 0, ca_sans_cout: 0, quantite_sans_cout: 0, charges: 0, transport: 0 };
@@ -111,7 +113,7 @@ module.exports = function (pool) {
       if (c.cout === null) { g.quantite_sans_cout += q; g.ca_sans_cout += ca; total.quantite_sans_cout += q; total.ca_sans_cout += ca; }
       else {
         g.cout += q * c.cout; total.cout += q * c.cout;
-        const ch = ca * params.charges_pct / 100, tr = q * params.transport_unite;
+        const ch = ca * params.charges_pct / 100, tr = q * (params.transport_unite + (fiche ? fiche.vente : 0));
         g.charges += ch; g.transport += tr; total.charges += ch; total.transport += tr;
       }
       groupes.set(cle, g);
