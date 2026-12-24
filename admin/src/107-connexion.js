@@ -44,7 +44,7 @@
       if (role) role.textContent = LIBELLES_ROLES[user.role] || user.role;
       const utilisateursLink = document.querySelector('a[data-view="utilisateurs"]');
       if (utilisateursLink) utilisateursLink.style.display = isGerant() ? '' : 'none';
-      document.querySelectorAll('a[data-view="journal"], a[data-view="qualite-parametres"], a[data-view="marges"]').forEach(a => { a.style.display = isGerant() ? '' : 'none'; });
+      document.querySelectorAll('a[data-view="journal"], a[data-view="qualite-parametres"], a[data-view="marges"], a[data-view="calcul-prix"]').forEach(a => { a.style.display = isGerant() ? '' : 'none'; });
       majEnvironnement();
       await loadAllData();
     };
