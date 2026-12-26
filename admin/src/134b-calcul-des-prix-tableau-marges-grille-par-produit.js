@@ -47,6 +47,7 @@
   function renderCalculPrix() {
     if (!document.getElementById('view-calcul-prix') || typeof isGerant !== 'function' || !isGerant()) return;
     if (!CALC_CHARGE) { CALC_CHARGE = true; apiFetch('/couts/frais').then(p => { CALC_PARAMS = p; renderCalculPrix(); }).catch(() => {}); }
+    if (typeof ctabRender === 'function' && !document.getElementById('calcPrixPaneTableauCout').contains(document.activeElement)) ctabRender();
     const sg = APP_DATA.settings || {}, setv = (id, v) => { const e = document.getElementById(id); if (e && document.activeElement !== e) e.value = v ?? 0; };
     setv('cpSalaire', sg.salaire); setv('cpMatierePct', sg.matiere_pct); setv('cpRendPct', sg.rend_pct); setv('cpMarge', sg.marge); setv('cpTva', sg.tva);
     setv('cpCond', CALC_PARAMS.frais_conditionnement); setv('cpCharges', CALC_PARAMS.charges_pct); setv('cpTransport', CALC_PARAMS.transport_unite);
@@ -131,3 +132,62 @@
   document.getElementById('calcPrixChips').addEventListener('click', e => { const c = e.target.closest('[data-calc-oil]'); if (c) { CALC_SEL = Number(c.dataset.calcOil); renderCalculPrixProduit(); } });
   document.getElementById('calcPrixOil').addEventListener('change', renderCalculPrix);
   document.getElementById('calcPrixFmt').addEventListener('change', renderCalculPrix);
+
+  // ---- Tableau « coût de production par huile » → fiches de coût des produits ----
+  const CTAB_DEFAUT = { huiles: [
+    { mot: 'sésame', mat: 19.23, rend: 35 }, { mot: 'nigelle', mat: 56.6, rend: 20 }, { mot: 'ricin', mat: 69.23, rend: 20 },
+    { mot: 'amande', mat: 83.33, rend: 15 }, { mot: 'lin', mat: 16.67, rend: 35 }, { mot: 'figue', mat: 660, rend: 1 }, { mot: 'datte', mat: 88.5, rend: 1 }],
+    emb: { '10ml': 1.5, '30ml': 2, '100ml': 1.8, '250ml': 2.5, '1000ml': 4 }, amort: 5, elec: 0 };
+  let CTAB = JSON.parse(JSON.stringify(CTAB_DEFAUT)), CTAB_PLAN = [];
+  try { const sv = JSON.parse(localStorage.getItem('tinor_ctab') || 'null'); if (sv && sv.huiles && sv.emb) CTAB = sv; } catch (e) {}
+  const ctabSauve = () => { try { localStorage.setItem('tinor_ctab', JSON.stringify(CTAB)); } catch (e) {} };
+  const sansAccent = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  function ctabCoutLitre(h) { const sal = Number((APP_DATA.settings || {}).salaire || 0); return h.mat + sal / Math.max(0.1, h.rend) + CTAB.amort + CTAB.elec; }
+  function ctabRender() {
+    const sal = Number((APP_DATA.settings || {}).salaire || 0);
+    document.getElementById('cpTabHuiles').innerHTML = CTAB.huiles.map((h, i) => `<tr><td><input data-ct="mot" data-i="${i}" value="${esc(h.mot)}" style="width:150px"></td><td class="num"><input type="number" step="any" min="0" data-ct="mat" data-i="${i}" value="${h.mat}" style="width:100px"></td><td class="num"><input type="number" step="any" min="0.1" data-ct="rend" data-i="${i}" value="${h.rend}" style="width:100px"></td><td class="num"><b>${fmtDT(ctabCoutLitre(h))}</b></td></tr>`).join('');
+    document.getElementById('cpTabEmb').innerHTML = Object.keys(CALC_FRAC).map(k => `<div><label style="display:block;font-size:12px;margin-bottom:3px;">Emballage ${k.replace('ml', ' ml')} (DT)</label><input type="number" step="any" min="0" data-ce="${k}" value="${CTAB.emb[k]}" style="width:100px"></div>`).join('')
+      + `<div><label style="display:block;font-size:12px;margin-bottom:3px;">Amortissement (DT/L)</label><input type="number" step="any" min="0" data-ca="amort" value="${CTAB.amort}" style="width:110px"></div><div><label style="display:block;font-size:12px;margin-bottom:3px;">Électricité (DT/L)</label><input type="number" step="any" min="0" data-ca="elec" value="${CTAB.elec}" style="width:110px"></div><span class="rowMeta">Salaire ouvrier : ${fmtDT(sal)}/jour (onglet Paramètres)</span>`;
+  }
+  document.getElementById('cpTabHuiles').addEventListener('change', e => { const i = e.target.dataset.i; if (i === undefined) return; const k = e.target.dataset.ct; CTAB.huiles[i][k] = k === 'mot' ? e.target.value.trim() : Number(e.target.value) || 0; ctabSauve(); ctabRender(); });
+  document.getElementById('cpTabEmb').addEventListener('change', e => { if (e.target.dataset.ce) CTAB.emb[e.target.dataset.ce] = Number(e.target.value) || 0; if (e.target.dataset.ca) CTAB[e.target.dataset.ca] = Number(e.target.value) || 0; ctabSauve(); ctabRender(); });
+  function ctabFormat(nom) {
+    const n = sansAccent(nom);
+    const m = n.match(/(\d+)\s*ml/); if (m && CALC_FRAC[m[1] + 'ml']) return m[1] + 'ml';
+    if (/\b1\s*(l|litre)\b/.test(n) && /flacon|bouteille/.test(n)) return '1000ml';
+    if (/vrac|filtree/.test(n)) return 'litre';
+    return null;
+  }
+  function ctabPlan() {
+    const sal = Number((APP_DATA.settings || {}).salaire || 0), plan = [];
+    (APP_DATA.produits || []).filter(p => p.actif !== false && /huile/.test(sansAccent(p.nom))).forEach(p => {
+      const n = sansAccent(p.nom), h = CTAB.huiles.find(x => x.mot && new RegExp('(^|[^a-z])' + sansAccent(x.mot) + '([^a-z]|$)').test(n)), fm = ctabFormat(p.nom);
+      if (!h || !fm) return;
+      const frac = fm === 'litre' ? 1 : CALC_FRAC[fm];
+      let ancien = null; try { const f = typeof p.cout_fiche === 'string' ? JSON.parse(p.cout_fiche) : p.cout_fiche; ancien = f || null; } catch (e) {}
+      const garde = k => Math.max(0, Number(ancien && ancien[k]) || 0);
+      const fiche = { matiere: +(h.mat * frac).toFixed(4), transport_achat: garde('transport_achat'), ouvrier: +(sal / Math.max(0.1, h.rend) * frac).toFixed(4), electricite: +(CTAB.elec * frac).toFixed(4), amortissement: +(CTAB.amort * frac).toFixed(4), emballage: fm === 'litre' ? 0 : Number(CTAB.emb[fm] || 0), conditionnement: garde('conditionnement'), vente: garde('vente') };
+      const nouveau = ['matiere', 'transport_achat', 'ouvrier', 'electricite', 'amortissement', 'emballage', 'conditionnement'].reduce((t, k) => t + fiche[k], 0);
+      const av = ancien ? ['matiere', 'transport_achat', 'ouvrier', 'electricite', 'amortissement', 'emballage', 'conditionnement'].reduce((t, k) => t + garde(k), 0) : (Number(p.cout_standard) || null);
+      plan.push({ p, h, fm, fiche, nouveau, ancien: av || null });
+    });
+    return plan;
+  }
+  document.getElementById('cpTabApercu').addEventListener('click', () => {
+    CTAB_PLAN = ctabPlan();
+    const st = document.getElementById('cpTabStatus'), tb = document.getElementById('cpTabPreviewBody');
+    document.getElementById('cpTabPreview').style.display = CTAB_PLAN.length ? '' : 'none';
+    tb.innerHTML = CTAB_PLAN.map(x => `<tr><td>${esc(x.p.nom)}</td><td>${esc(x.h.mot)} · ${x.fm === 'litre' ? 'au litre (vrac/filtrée)' : x.fm.replace('ml', ' ml')}</td><td class="num">${x.ancien === null ? '—' : fmtDT(x.ancien)}</td><td class="num"><b>${fmtDT(x.nouveau)}</b></td></tr>`).join('');
+    document.getElementById('cpTabAppliquer').disabled = !CTAB_PLAN.length;
+    st.textContent = CTAB_PLAN.length ? CTAB_PLAN.length + ' produit(s) concerné(s).' : 'Aucun produit « Huile de … Flacon/Vrac/Filtrée » ne correspond aux huiles du tableau.';
+  });
+  document.getElementById('cpTabAppliquer').addEventListener('click', async () => {
+    const st = document.getElementById('cpTabStatus'), btn = document.getElementById('cpTabAppliquer'); let ok = 0;
+    btn.disabled = true;
+    try {
+      for (const x of CTAB_PLAN) { await apiFetch('/produits/' + x.p.id, { method: 'PUT', body: JSON.stringify({ ...x.p, cout_fiche: x.fiche }) }); ok++; st.textContent = ok + ' / ' + CTAB_PLAN.length + '…'; }
+      if (typeof loadAllData === 'function') { try { await loadAllData(); } catch (e) {} } else { APP_DATA.produits = await apiFetch('/produits'); }
+      st.textContent = ok + ' fiche(s) de coût remplie(s).'; document.getElementById('cpTabPreview').style.display = 'none'; CTAB_PLAN = []; renderCalculPrix();
+    } catch (e) { st.textContent = ok + ' faite(s), erreur : ' + e.message; btn.disabled = false; }
+  });
+  ctabRender();
