@@ -26,6 +26,14 @@
             </div>
             <div class="rowMeta" style="margin-top:10px;">L'amortissement et l'électricité par litre se règlent par huile (Grille de prix &gt; Détail). Les remises se créent dans « Remises ». Après l'enregistrement, le tableau et la grille par produit sont recalculés.</div>
           </div>
+        <div class="panel" id="calcPrixPaneTableauCout" style="padding:14px 16px; margin-top:14px;">
+          <div style="font-weight:700; margin-bottom:4px;">Tableau « coût de production par huile »</div>
+          <div class="rowMeta" style="margin-bottom:10px;">Valeurs modifiables (conservées sur cet ordinateur). Le bouton ci-dessous remplit la <b>fiche de coût</b> des produits dont le nom contient « Huile de … » et « Flacon 10/30/100/250 ml », « 1 L », « Vrac » ou « Filtrée ». Les frais de vente, le transport d'achat et le conditionnement déjà saisis sont conservés.</div>
+          <div style="overflow-x:auto;"><table><thead><tr><th>Huile (mot du nom)</th><th class="num">Matière (DT/L)</th><th class="num">Rendement (L/jour)</th><th class="num">Coût de revient (DT/L)</th></tr></thead><tbody id="cpTabHuiles"></tbody></table></div>
+          <div class="filterRow" id="cpTabEmb" style="gap:12px; flex-wrap:wrap; align-items:flex-end; margin-top:12px;"></div>
+          <div class="filterRow" style="gap:12px; margin-top:12px; align-items:center;"><button class="btn" id="cpTabApercu">Aperçu des produits concernés</button><button class="btn primary" id="cpTabAppliquer" disabled>Appliquer aux fiches de coût</button><span class="rowMeta" id="cpTabStatus"></span></div>
+          <div style="overflow-x:auto; margin-top:10px;"><table id="cpTabPreview" style="display:none;"><thead><tr><th>Produit</th><th>Huile / format</th><th class="num">Coût actuel</th><th class="num">Nouveau coût</th></tr></thead><tbody id="cpTabPreviewBody"></tbody></table></div>
+        </div>
         </div>
         <div id="calcPrixPaneTableau" style="display:none;">
           <div class="filterRow" style="margin-bottom:10px; gap:10px;">
