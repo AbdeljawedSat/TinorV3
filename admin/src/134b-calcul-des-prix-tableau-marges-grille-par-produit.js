@@ -29,6 +29,9 @@
   function renderCalculPrix() {
     if (!document.getElementById('view-calcul-prix') || typeof isGerant !== 'function' || !isGerant()) return;
     if (!CALC_CHARGE) { CALC_CHARGE = true; apiFetch('/couts/frais').then(p => { CALC_PARAMS = p; renderCalculPrix(); }).catch(() => {}); }
+    const sg = APP_DATA.settings || {}, setv = (id, v) => { const e = document.getElementById(id); if (e && document.activeElement !== e) e.value = v ?? 0; };
+    setv('cpSalaire', sg.salaire); setv('cpMatierePct', sg.matiere_pct); setv('cpRendPct', sg.rend_pct); setv('cpMarge', sg.marge); setv('cpTva', sg.tva);
+    setv('cpCond', CALC_PARAMS.frais_conditionnement); setv('cpCharges', CALC_PARAMS.charges_pct); setv('cpTransport', CALC_PARAMS.transport_unite);
     const gr = APP_DATA.grilles || [], tbody = document.getElementById('calcPrixBody');
     const selO = document.getElementById('calcPrixOil'), selF = document.getElementById('calcPrixFmt');
     const o0 = selO.value, f0 = selF.value;
@@ -69,8 +72,19 @@
     }).join('');
   }
 
+  document.getElementById('cpSave').addEventListener('click', async () => {
+    const st = document.getElementById('cpStatus'), v = id => Number(document.getElementById(id).value) || 0;
+    try {
+      APP_DATA.settings = await apiFetch('/settings', { method: 'PUT', body: JSON.stringify({ salaire: v('cpSalaire'), matiere_pct: v('cpMatierePct'), rend_pct: v('cpRendPct'), marge: v('cpMarge'), tva: v('cpTva') }) });
+      CALC_PARAMS = await apiFetch('/couts/frais', { method: 'PUT', body: JSON.stringify({ frais_presse: CALC_PARAMS.frais_presse || 0, frais_filtration: CALC_PARAMS.frais_filtration || 0, frais_melange: CALC_PARAMS.frais_melange || 0, frais_conditionnement: v('cpCond'), charges_pct: v('cpCharges'), transport_unite: v('cpTransport') }) });
+      try { const g = await apiFetch('/grille-huiles'); APP_DATA.grilles = g; } catch (e) {}
+      st.textContent = 'Enregistré — prix recalculés.'; setTimeout(() => { st.textContent = ''; }, 2500);
+      renderCalculPrix();
+    } catch (e) { st.textContent = e.message; }
+  });
   document.querySelectorAll('.calcPrixTab').forEach(b => b.addEventListener('click', () => {
     document.querySelectorAll('.calcPrixTab').forEach(x => x.classList.toggle('active', x === b));
+    document.getElementById('calcPrixPaneParametres').style.display = b.dataset.tab === 'parametres' ? '' : 'none';
     document.getElementById('calcPrixPaneTableau').style.display = b.dataset.tab === 'tableau' ? '' : 'none';
     document.getElementById('calcPrixPaneProduit').style.display = b.dataset.tab === 'produit' ? '' : 'none';
   }));

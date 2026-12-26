@@ -2,11 +2,32 @@
       <div class="view" id="view-calcul-prix">
         <div class="pageHead"><h1>Calcul des prix et des marges</h1><p>Coût de revient détaillé, prix, bénéfice et marge par huile, par format et par niveau de remise</p></div>
         <div class="filterRow" style="margin-bottom:12px;">
-          <span class="chip active calcPrixTab" data-tab="tableau">Tableau des prix</span>
+          <span class="chip active calcPrixTab" data-tab="parametres">Paramètres</span>
+          <span class="chip calcPrixTab" data-tab="tableau">Tableau des prix</span>
           <span class="chip calcPrixTab" data-tab="produit">Grille par produit</span>
         </div>
         <div class="rowMeta" id="calcPrixParams" style="margin-bottom:10px;"></div>
-        <div id="calcPrixPaneTableau">
+        <div id="calcPrixPaneParametres">
+          <div class="panel" style="padding:14px 16px;">
+            <div style="font-weight:700; margin-bottom:8px;">Paramètres de calcul</div>
+            <div class="filterRow" style="gap:14px; flex-wrap:wrap; align-items:flex-end;">
+              <div><label style="display:block;font-size:12px;margin-bottom:3px;">Salaire ouvrier (DT/jour)</label><input type="number" step="any" min="0" id="cpSalaire" style="width:120px"></div>
+              <div><label style="display:block;font-size:12px;margin-bottom:3px;">Majoration matière (%)</label><input type="number" step="any" id="cpMatierePct" style="width:120px"></div>
+              <div><label style="display:block;font-size:12px;margin-bottom:3px;">Rendement (±%)</label><input type="number" step="any" id="cpRendPct" style="width:120px"></div>
+              <div><label style="display:block;font-size:12px;margin-bottom:3px;">Marge visée (%)</label><input type="number" step="any" min="0" id="cpMarge" style="width:120px"></div>
+              <div><label style="display:block;font-size:12px;margin-bottom:3px;">TVA (%)</label><input type="number" step="any" min="0" id="cpTva" style="width:100px"></div>
+            </div>
+            <div class="filterRow" style="gap:14px; flex-wrap:wrap; align-items:flex-end; margin-top:12px;">
+              <div><label style="display:block;font-size:12px;margin-bottom:3px;">Conditionnement (DT/flacon)</label><input type="number" step="any" min="0" id="cpCond" style="width:140px"></div>
+              <div><label style="display:block;font-size:12px;margin-bottom:3px;">Charges (% du CA HT)</label><input type="number" step="any" min="0" max="100" id="cpCharges" style="width:140px"></div>
+              <div><label style="display:block;font-size:12px;margin-bottom:3px;">Transport vente (DT/unité)</label><input type="number" step="any" min="0" id="cpTransport" style="width:140px"></div>
+              <button class="btn primary" id="cpSave">Enregistrer et recalculer</button>
+              <span class="rowMeta" id="cpStatus"></span>
+            </div>
+            <div class="rowMeta" style="margin-top:10px;">L'amortissement et l'électricité par litre se règlent par huile (Grille de prix &gt; Détail). Les remises se créent dans « Remises ». Après l'enregistrement, le tableau et la grille par produit sont recalculés.</div>
+          </div>
+        </div>
+        <div id="calcPrixPaneTableau" style="display:none;">
           <div class="filterRow" style="margin-bottom:10px; gap:10px;">
             <select id="calcPrixOil" class="formInput" style="max-width:220px;"></select>
             <select id="calcPrixFmt" class="formInput" style="max-width:160px;"></select>
