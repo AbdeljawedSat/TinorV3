@@ -1,0 +1,26 @@
+      <!-- ===== CALCUL DES PRIX ET DES MARGES (gérant) ===== -->
+      <div class="view" id="view-calcul-prix">
+        <div class="pageHead"><h1>Calcul des prix et des marges</h1><p>Coût de revient détaillé, prix, bénéfice et marge par huile, par format et par niveau de remise</p></div>
+        <div class="filterRow" style="margin-bottom:12px;">
+          <span class="chip active calcPrixTab" data-tab="tableau">Tableau des prix</span>
+          <span class="chip calcPrixTab" data-tab="produit">Grille par produit</span>
+        </div>
+        <div class="rowMeta" id="calcPrixParams" style="margin-bottom:10px;"></div>
+        <div id="calcPrixPaneTableau">
+          <div class="filterRow" style="margin-bottom:10px; gap:10px;">
+            <select id="calcPrixOil" class="formInput" style="max-width:220px;"></select>
+            <select id="calcPrixFmt" class="formInput" style="max-width:160px;"></select>
+          </div>
+          <div class="panel" style="overflow:auto;"><table>
+            <thead id="calcPrixHead"></thead>
+            <tbody id="calcPrixBody"><tr><td class="rowMeta" style="text-align:center; padding:22px;">Chargement…</td></tr></tbody>
+          </table></div>
+          <div class="rowMeta" style="margin-top:8px;">Coût de revient = matière + ouvrier + électricité et amortissement + emballage (+ conditionnement). Bénéfice = prix HT − coût − charges − transport. Rouge = vente à perte. Les réglages (salaire, marge, TVA) sont dans Paramètres ; charges, transport et conditionnement dans Marges &amp; coûts.</div>
+        </div>
+        <div id="calcPrixPaneProduit" style="display:none;">
+          <div class="filterRow" id="calcPrixChips" style="margin-bottom:12px;"></div>
+          <div class="rowMeta" id="calcPrixProdHead" style="margin-bottom:10px;"></div>
+          <div id="calcPrixCards" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr)); gap:14px;"></div>
+        </div>
+      </div>
+

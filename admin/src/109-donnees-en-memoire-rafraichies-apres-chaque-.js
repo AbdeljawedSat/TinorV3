@@ -83,7 +83,7 @@
       renderProduits, renderClients, renderFournisseurs, renderCommandes, renderLotsRegistre, renderDashboard,
       renderLocaux, renderEmployes, renderPresse, renderFiltration, renderConditionnement,
       renderFactures, renderUtilisateurs, renderRecettes, renderOrdresProduction,
-      renderGrillePrix, renderRemises, renderAchats, renderReceptions,
+      renderGrillePrix, renderCalculPrix, renderRemises, renderAchats, renderReceptions,
       renderStockMatiere, renderStockVrac, renderStockFiltre, renderStockConditionne, renderStockEmballage,
       renderStockConsommables, renderStockRepartitionPivot, renderStockMouvements, renderNotifications,
       renderPaiements, renderAvoirs, renderLivraisons, renderProformas, renderStats, renderCertificats, renderParametres,
