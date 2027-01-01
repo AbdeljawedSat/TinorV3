@@ -8,6 +8,13 @@
   function normaliserRecherche(s) {
     return (s || '').toString().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   }
+  // Recherche « tous les mots » : « bio sud » trouve « Boutique Bio Sud », dans n'importe quel ordre, sans accent ni majuscule.
+  function correspondRecherche(requete, ...champs) {
+    const mots = normaliserRecherche(requete).split(/\s+/).filter(Boolean);
+    if (!mots.length) return true;
+    const texte = normaliserRecherche(champs.join(' '));
+    return mots.every(m => texte.includes(m));
+  }
   // Filtre générique texte + période, réutilisé par Presse/Filtration/
   // Conditionnement/Historique/Commandes — cherche les inputs
   // #{prefixe}FilterTexte / FilterDateDebut / FilterDateFin s'ils existent.
@@ -15,7 +22,7 @@
     let rows = items;
     const texteEl = document.getElementById(`${prefixe}FilterTexte`);
     const texte = texteEl ? normaliserRecherche(texteEl.value) : '';
-    if (texte) rows = rows.filter(item => normaliserRecherche(texteAccessor(item)).includes(texte));
+    if (texte) rows = rows.filter(item => correspondRecherche(texte, texteAccessor(item)));
     const debut = document.getElementById(`${prefixe}FilterDateDebut`)?.value;
     const fin = document.getElementById(`${prefixe}FilterDateFin`)?.value;
     if (debut) rows = rows.filter(item => (dateAccessor(item) || '').slice(0, 10) >= debut);
@@ -43,25 +50,25 @@
     if (t.length < 2) return [];
     const resultats = [];
 
-    APP_DATA.produits.filter(p => normaliserRecherche(p.nom).includes(t) || normaliserRecherche(p.code).includes(t)).slice(0, 6)
+    APP_DATA.produits.filter(p => correspondRecherche(t, p.nom, p.code, p.code_barres, p.categorie_nom)).slice(0, 6)
       .forEach(p => resultats.push({ cat: 'Produit', label: p.nom, sousLabel: p.code, view: 'produits', action: () => openProduitModal(p.id) }));
 
-    APP_DATA.clients.filter(c => normaliserRecherche(c.nom).includes(t)).slice(0, 6)
+    APP_DATA.clients.filter(c => correspondRecherche(t, c.nom, c.ville, c.telephone, c.email)).slice(0, 6)
       .forEach(c => resultats.push({ cat: 'Client', label: c.nom, sousLabel: c.ville || '', view: 'clients', action: () => openClientModal(c.id) }));
 
-    APP_DATA.fournisseurs.filter(f => normaliserRecherche(f.nom).includes(t)).slice(0, 6)
+    APP_DATA.fournisseurs.filter(f => correspondRecherche(t, f.nom, f.localisation, f.telephone, f.email)).slice(0, 6)
       .forEach(f => resultats.push({ cat: 'Fournisseur', label: f.nom, sousLabel: f.localisation || '', view: 'fournisseurs', action: () => openFournisseurModal(f.id) }));
 
-    APP_DATA.lots.filter(l => normaliserRecherche(l.numero_lot).includes(t)).slice(0, 6)
+    APP_DATA.lots.filter(l => correspondRecherche(t, l.numero_lot, l.produit_nom)).slice(0, 6)
       .forEach(l => resultats.push({
         cat: 'Lot', label: l.numero_lot, sousLabel: l.produit_nom || '', view: 'tracabilite',
         action: () => { document.getElementById('tracLot').value = l.numero_lot; tracRunSearch(); },
       }));
 
-    APP_DATA.commandes.filter(c => normaliserRecherche(c.numero).includes(t) || normaliserRecherche(c.client_nom).includes(t)).slice(0, 6)
+    APP_DATA.commandes.filter(c => correspondRecherche(t, c.numero, c.client_nom)).slice(0, 6)
       .forEach(c => resultats.push({ cat: 'Commande', label: c.numero, sousLabel: c.client_nom || '', view: 'commandes', action: () => openCommandeModal(c.id) }));
 
-    APP_DATA.factures.filter(f => normaliserRecherche(f.numero).includes(t) || normaliserRecherche(f.client_nom).includes(t)).slice(0, 6)
+    APP_DATA.factures.filter(f => correspondRecherche(t, f.numero, f.client_nom)).slice(0, 6)
       .forEach(f => resultats.push({ cat: 'Facture', label: f.numero, sousLabel: f.client_nom || '', view: 'factures', action: null }));
 
     return resultats.slice(0, 20);
@@ -183,7 +190,7 @@
 
     let rows = COMMANDES_FILTER ? APP_DATA.commandes.filter(c => c.statut === COMMANDES_FILTER) : APP_DATA.commandes;
     const texte = normaliserRecherche(document.getElementById('commandesFilterTexte')?.value || '');
-    if (texte) rows = rows.filter(c => normaliserRecherche(c.client_nom).includes(texte) || normaliserRecherche(c.numero).includes(texte));
+    if (texte) rows = rows.filter(c => correspondRecherche(texte, c.client_nom, c.numero));
     const debut = document.getElementById('commandesFilterDateDebut')?.value;
     const fin = document.getElementById('commandesFilterDateFin')?.value;
     if (debut) rows = rows.filter(c => (c.date_iso || '').slice(0, 10) >= debut);

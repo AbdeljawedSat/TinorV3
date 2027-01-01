@@ -279,7 +279,7 @@
       if (Number(l.quantite_actuelle) <= 0) return false;
       const p = APP_DATA.produits.find(x => x.id === l.produit_id);
       if (!p) return false;
-      if (recherche && !l.numero_lot.toLowerCase().includes(recherche) && !p.nom.toLowerCase().includes(recherche)) return false;
+      if (recherche && !correspondRecherche(recherche, l.numero_lot, p.nom)) return false;
       const dateRef = (l.date_production || l.created_at || '').slice(0, 10);
       if (debut && dateRef && dateRef < debut) return false;
       if (fin && dateRef && dateRef > fin) return false;
