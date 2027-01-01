@@ -15,7 +15,7 @@
   }
   function paletteCalculer(terme) {
     const t = normaliserRecherche(terme.trim());
-    const ok = (txt) => !t || normaliserRecherche(txt).includes(t);
+    const ok = (txt) => !t || correspondRecherche(t, txt);
     const ecrans = paletteEcrans().filter(r => ok(r.label + ' ' + r.sousLabel));
     const creations = PALETTE_CREATIONS.filter(([v, l]) => NOUVEAU_HANDLERS[v] && ok(l))
       .map(([v, l]) => ({ cat: 'Créer', label: l, sousLabel: '', view: v, action: () => NOUVEAU_HANDLERS[v]() }));
