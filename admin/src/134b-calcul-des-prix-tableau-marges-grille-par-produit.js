@@ -49,6 +49,16 @@
   const fmtB = v => v === null ? '—' : fmtDT(v), fmtM = v => v === null ? '—' : fmtNum(v, 1) + ' %';
   const calcCls = (x) => x !== null && x < 0 ? 'style="color:var(--danger,#b00020); font-weight:700;"' : '';
 
+  // Lignes du tableur « Prix et marges » : une par format de grille, ou (sans grille) une par produit vendable.
+  let CX_SEL = null, CX_FILTRE = 'tous', CX_Q = '';
+  function cxLignes() {
+    const gr = APP_DATA.grilles || [], L = [];
+    if (gr.length) gr.forEach(g => Object.keys(CALC_FRAC).filter(k => g.formats[k]).forEach(k => { const c = calculFormat(g, k); L.push({ cle: 'g' + g.id + k, groupe: g.produit_nom || '—', nom: 'Flacon ' + k.replace('ml', ' ml').replace('1000 ml', '1 L'), c: { ...c, parts: { mat: c.mat, ouv: c.ouv, ae: c.ae, emb: c.emb + c.autres, cond: c.cond }, estime: false }, modifiable: null }); }));
+    else produitsCalc().forEach(p => { const c = calculProduit(p), m = String(p.nom).split(/\s+[—–-]\s+/); L.push({ cle: 'p' + p.id, groupe: m.length > 1 ? m[0] : 'Autres produits', nom: m.length > 1 ? m.slice(1).join(' — ') : p.nom, c, modifiable: p }); });
+    return L;
+  }
+  const cxClasse = (n, cout) => n.benef === null || cout === null ? 'cxMn' : n.benef < 0 ? 'cxM0' : (n.benef / cout * 100 >= Number((APP_DATA.settings || {}).marge || 0)) ? 'cxM3' : 'cxM2';
+  const cxPill = (n, cout) => `<span class="cxM ${cxClasse(n, cout)}" title="Bénéfice ${fmtB(n.benef)} · prix TTC ${fmtDT(n.prix)}">${n.mn === null || n.mn === undefined ? '—' : fmtNum(n.mn, 0) + ' %'}</span><span class="cxSub">${fmtNum(n.prix, 2)} DT</span>`;
   function renderCalculPrix() {
     if (!document.getElementById('view-calcul-prix') || typeof isGerant !== 'function' || !isGerant()) return;
     if (!CALC_CHARGE) { CALC_CHARGE = true; apiFetch('/couts/frais').then(p => { CALC_PARAMS = p; renderCalculPrix(); }).catch(() => {}); }
@@ -56,67 +66,56 @@
     const sg = APP_DATA.settings || {}, setv = (id, v) => { const e = document.getElementById(id); if (e && document.activeElement !== e) e.value = v ?? 0; };
     setv('cpSalaire', sg.salaire); setv('cpMatierePct', sg.matiere_pct); setv('cpRendPct', sg.rend_pct); setv('cpMarge', sg.marge); setv('cpTva', sg.tva);
     setv('cpCond', CALC_PARAMS.frais_conditionnement); setv('cpCharges', CALC_PARAMS.charges_pct); setv('cpTransport', CALC_PARAMS.transport_unite);
-    const gr = APP_DATA.grilles || [], tbody = document.getElementById('calcPrixBody');
-    const selO = document.getElementById('calcPrixOil'), selF = document.getElementById('calcPrixFmt');
-    const o0 = selO.value, f0 = selF.value;
-    selO.innerHTML = `<option value="">Toutes les huiles</option>` + gr.map(g => `<option value="${g.id}">${esc(g.produit_nom || '—')}</option>`).join('');
-    selF.innerHTML = `<option value="">Tous les formats</option>` + Object.keys(CALC_FRAC).map(k => `<option value="${k}">${k.replace('ml', ' ml')}</option>`).join('');
-    selO.value = o0; selF.value = f0;
-    const s = APP_DATA.settings || {};
-    document.getElementById('calcPrixParams').innerHTML = `Paramètres : salaire <b>${fmtDT(s.salaire)}</b>/jour · marge visée <b>${Number(s.marge || 0)} %</b> · TVA <b>${Number(s.tva ?? 19)} %</b> · conditionnement <b>${fmtDT(CALC_PARAMS.frais_conditionnement)}</b>/flacon · charges <b>${Number(CALC_PARAMS.charges_pct || 0)} %</b> · transport <b>${fmtDT(CALC_PARAMS.transport_unite)}</b>/unité`;
-    const nivNoms = [{ nom: 'Détail' }, ...REF_DATA.remises.filter(r => r.type === 'pourcentage' && Number(r.pourcentage) > 0)];
-    document.getElementById('calcPrixHead').innerHTML = `<tr><th>Huile</th><th>Format</th><th class="num">Matière</th><th class="num">Ouvrier</th><th class="num">Élec.+amort.</th><th class="num">Emballage</th><th class="num">Conditionnement</th><th class="num">Coût de revient</th><th class="num">Prix conseillé TTC</th>${nivNoms.map(n => `<th class="num">${esc(n.nom)}${n.pourcentage ? ` −${Number(n.pourcentage)}%` : ''} · prix TTC</th><th class="num">Bénéfice</th><th class="num">Marge nette</th>`).join('')}</tr>`;
-    const lignes = [];
-    gr.filter(g => !selO.value || String(g.id) === selO.value).forEach(g => Object.keys(CALC_FRAC).filter(k => g.formats[k] && (!selF.value || selF.value === k)).forEach(k => {
-      const c = calculFormat(g, k);
-      lignes.push(`<tr><td>${esc(g.produit_nom || '—')}</td><td>${k.replace('ml', ' ml')}</td><td class="num">${fmtDT(c.mat)}</td><td class="num">${fmtDT(c.ouv)}</td><td class="num">${fmtDT(c.ae)}</td><td class="num">${fmtDT(c.emb + c.autres)}</td><td class="num">${fmtDT(c.cond)}</td><td class="num"><b>${fmtDT(c.cout)}</b></td><td class="num">${fmtDT(c.conseille)}</td>${c.niveaux.map(n => `<td class="num">${fmtDT(n.prix)}</td><td class="num" ${calcCls(n.benef)}>${fmtDT(n.benef)}</td><td class="num" ${calcCls(n.mn)}>${fmtNum(n.mn, 1)} %</td>`).join('')}</tr>`);
-    }));
-    if (!gr.length) {
-      const pr = produitsCalc();
-      document.getElementById('calcPrixHead').innerHTML = `<tr><th>Produit</th><th class="num">Coût de revient</th><th class="num">Prix conseillé TTC</th>${nivNoms.map(n => `<th class="num">${esc(n.nom)}${n.pourcentage ? ` −${Number(n.pourcentage)}%` : ''} · prix TTC</th><th class="num">Bénéfice</th><th class="num">Marge nette</th>`).join('')}</tr>`;
-      selO.style.display = selF.style.display = 'none';
-      tbody.innerHTML = pr.length ? pr.map(p => { const c = calculProduit(p); return `<tr><td>${esc(c.nom)}</td><td class="num">${c.cout === null ? '<span class="rowMeta">à renseigner</span>' : '<b>' + fmtDT(c.cout) + '</b>' + (c.estime ? ' <span class="rowMeta" title="Estimé depuis le tableau coût de production (fiche de coût vide)">est.</span>' : '')}</td><td class="num">${fmtB(c.conseille)}</td>${c.niveaux.map(n => `<td class="num">${fmtDT(n.prix)}</td><td class="num" ${calcCls(n.benef)}>${fmtB(n.benef)}</td><td class="num" ${calcCls(n.mn)}>${fmtM(n.mn)}</td>`).join('')}</tr>`; }).join('')
-        : `<tr><td colspan="6" class="rowMeta" style="text-align:center; padding:22px;">Aucun produit vendable avec un prix de vente — renseignez-le dans Stock &gt; Produits.</td></tr>`;
-      renderCalculPrixProduit(); return;
-    }
-    selO.style.display = selF.style.display = '';
-    tbody.innerHTML = lignes.length ? lignes.join('') : `<tr><td colspan="12" class="rowMeta" style="text-align:center; padding:22px;">Aucune grille de prix — créez-en une dans « Grille de prix ».</td></tr>`;
-    renderCalculPrixProduit();
+    if (document.activeElement && document.activeElement.id === 'cxSearch') { /* garde la saisie */ }
+    const toutes = cxLignes(), niveaux = toutes.length ? toutes[0].c.niveaux : [];
+    const groupes = [...new Set(toutes.map(l => l.groupe))];
+    const perte = l => l.c.niveaux.some(n => n.benef !== null && n.benef < 0), sans = l => l.c.cout === null;
+    const lignes = toutes.filter(l => (CX_FILTRE === 'tous' || (CX_FILTRE === 'perte' ? perte(l) : CX_FILTRE === 'sans' ? sans(l) : l.groupe === CX_FILTRE)) && sansAccent(l.groupe + ' ' + l.nom).includes(sansAccent(CX_Q)));
+    const connus = toutes.filter(l => l.c.niveaux[0].mn !== null && l.c.niveaux[0].mn !== undefined), moy = connus.length ? connus.reduce((t, l) => t + l.c.niveaux[0].mn, 0) / connus.length : null;
+    document.getElementById('cxKpi').innerHTML = `<div><b>Produits</b><span>${toutes.length}</span></div><div><b>Marge nette moyenne</b><span class="${moy !== null && moy < 0 ? 'cxNeg' : 'cxPos'}">${moy === null ? '—' : fmtNum(moy, 0) + ' %'}</span></div><div><b>Vendus à perte</b><span class="${toutes.filter(perte).length ? 'cxNeg' : ''}">${toutes.filter(perte).length}</span></div><div><b>Sans coût</b><span style="color:#b45309">${toutes.filter(sans).length}</span></div><div><b>Marge visée</b><span>${fmtNum(sg.marge || 0, 0)} %</span></div>`;
+    const chip = (k, t) => `<button class="cxChip ${CX_FILTRE === k ? 'on' : ''}" data-cx="${esc(k)}">${esc(t)}</button>`;
+    document.getElementById('cxChips').innerHTML = chip('tous', 'Tous') + groupes.map(g => chip(g, g.replace(/^Huile (de |d['’])/i, ''))).join('') + chip('perte', 'À perte') + chip('sans', 'Sans coût');
+    document.getElementById('cxHead').innerHTML = `<tr><th>Produit</th><th>Coût de revient</th><th>Prix TTC</th>${niveaux.map(n => `<th>${esc(n.nom)}${n.pct ? ' −' + n.pct + ' %' : ''}</th>`).join('')}</tr>`;
+    let html = '', dernier = null;
+    lignes.forEach(l => {
+      if (l.groupe !== dernier) { html += `<tr class="cxG"><td colspan="${3 + niveaux.length}">${esc(l.groupe)}</td></tr>`; dernier = l.groupe; }
+      const c = l.c;
+      html += `<tr data-cx="${l.cle}" class="${CX_SEL === l.cle ? 'cxSel' : ''}"><td><b>${esc(l.nom)}</b></td><td>${c.cout === null ? '<span class="cxSub" style="font-size:13px">à renseigner</span>' : fmtNum(c.cout, 3) + (c.estime ? ' <span class="cxSub" style="display:inline" title="Estimé depuis le tableau coût de production">est.</span>' : '')}</td>
+        <td>${l.modifiable ? `<input class="cxEdit" type="number" step="any" min="0" data-prix="${l.modifiable.id}" value="${c.prixDetail}">` : fmtNum(c.prixDetail, 3)}</td>${c.niveaux.map(n => `<td>${cxPill(n, c.cout === null ? null : c.cout)}</td>`).join('')}</tr>`;
+    });
+    document.getElementById('cxBody').innerHTML = html || `<tr><td colspan="${3 + niveaux.length}" class="rowMeta" style="text-align:center;padding:24px;">${toutes.length ? 'Aucun produit ne correspond au filtre.' : 'Aucun produit vendable avec un prix : créez les produits dans Paramètres ou renseignez les prix dans Stock &gt; Produits.'}</td></tr>`;
+    document.getElementById('cxNote').textContent = (APP_DATA.grilles || []).length ? 'Calcul à partir de la Grille de prix (prix modifiables dans Grille de prix > Détail). Pastille = marge nette ; vert si le bénéfice atteint la marge visée, jaune s\'il est plus bas, rouge à perte.' : 'Calcul à partir des produits vendables. Modifiez le prix TTC dans la case : il est enregistré sur le produit. Pastille = marge nette ; vert si le bénéfice atteint la marge visée, jaune s\'il est plus bas, rouge à perte.';
+    cxTiroir(toutes);
   }
-
-  function renderCalculPrixProduit() {
-    const gr = APP_DATA.grilles || [];
-    if (!gr.length) {
-      const pr = produitsCalc(), chips = document.getElementById('calcPrixChips'), cards = document.getElementById('calcPrixCards'), head = document.getElementById('calcPrixProdHead');
-      if (!pr.length) { chips.innerHTML = ''; cards.innerHTML = ''; head.textContent = 'Aucun produit vendable avec un prix de vente — renseignez-le dans Stock > Produits.'; return; }
-      if (!pr.some(x => x.id === CALC_SEL)) CALC_SEL = pr[0].id;
-      chips.innerHTML = pr.map(x => `<span class="chip ${x.id === CALC_SEL ? 'active' : ''}" data-calc-oil="${x.id}">${esc(x.nom)}</span>`).join('');
-      const c = calculProduit(pr.find(x => x.id === CALC_SEL)), COL = { mat: '#1b2a4a', ouv: '#C8963A', ae: '#8a6a1f', emb: '#6f8f72', cond: '#b9b29a' }, noms = { mat: 'Matière + transport', ouv: 'Ouvrier', ae: 'Élec.+amort.', emb: 'Emballage', cond: 'Conditionnement' };
-      head.innerHTML = `<b>${esc(c.nom)}</b> — prix de vente TTC ${fmtDT(c.prixDetail)} · coût de revient ${c.cout === null ? '<b>à renseigner</b> (Stock &gt; Produits &gt; Modifier &gt; fiche de coût)' : '<b>' + fmtDT(c.cout) + '</b>' + (c.estime ? ' <i>(estimé depuis le tableau coût de production — « Appliquer aux fiches de coût » pour l\'enregistrer)</i>' : '')}${c.vente ? ' · frais de vente ' + fmtDT(c.vente) : ''}`;
-      const bar = c.cout ? Object.keys(c.parts).map(k => c.parts[k] > 0 ? `<i style="display:block; height:100%; width:${c.parts[k] / c.cout * 100}%; background:${COL[k]};" title="${noms[k]} ${fmtDT(c.parts[k])}"></i>` : '').join('') : '';
-      const leg = c.cout ? Object.keys(c.parts).filter(k => c.parts[k] > 0).map(k => `<span style="margin-right:10px; white-space:nowrap;"><b style="display:inline-block; width:9px; height:9px; background:${COL[k]}; margin-right:4px;"></b>${noms[k]} ${fmtDT(c.parts[k])}</span>`).join('') : '';
-      cards.innerHTML = `<div class="panel" style="padding:12px 14px; min-width:0; grid-column:1/-1;">${c.cout ? `<div style="display:flex; height:20px; border-radius:5px; overflow:hidden; border:1px solid var(--line, #ddd); margin:4px 0;">${bar}</div><div class="rowMeta" style="margin-bottom:8px;">${leg}</div>` : ''}
-        <div style="overflow-x:auto;"><table><thead><tr><th>Niveau</th><th class="num">Prix TTC</th><th class="num">Prix HT</th><th class="num">Bénéfice</th><th class="num">Marge nette</th></tr></thead><tbody>${c.niveaux.map(n => `<tr><td>${esc(n.nom)}${n.pct ? ` −${n.pct}%` : ''}</td><td class="num">${fmtDT(n.prix)}</td><td class="num">${fmtDT(n.ht)}</td><td class="num" ${calcCls(n.benef)}>${fmtB(n.benef)}</td><td class="num" ${calcCls(n.mn)}>${fmtM(n.mn)}</td></tr>`).join('')}</tbody></table></div>
-        ${c.conseille === null ? '' : `<div class="rowMeta" style="margin-top:6px;">Prix conseillé (marge ${Number((APP_DATA.settings || {}).marge || 0)} %) : ${fmtDT(c.conseille)} TTC.</div>`}</div>`;
-      return;
-    }
-    if (!gr.some(g => g.id === CALC_SEL)) CALC_SEL = gr[0].id;
-    const g = gr.find(x => x.id === CALC_SEL), s = APP_DATA.settings || {};
-    document.getElementById('calcPrixChips').innerHTML = gr.map(x => `<span class="chip ${x.id === CALC_SEL ? 'active' : ''}" data-calc-oil="${x.id}">${esc(x.produit_nom || '—')}</span>`).join('');
-    document.getElementById('calcPrixProdHead').innerHTML = `<b>${esc(g.produit_nom || '')}</b> — matière ${fmtDT(g.matiere)}/L · rendement ${fmtNum(g.prod, 1)} L/j · coût de revient au litre <b>${fmtDT(g.coutRevient)}</b>${g.coutOverride ? ' (forcé)' : ''}`;
-    const COL = { mat: '#1b2a4a', ouv: '#C8963A', ae: '#8a6a1f', emb: '#6f8f72', cond: '#b9b29a' }, noms = { mat: 'Matière', ouv: 'Ouvrier', ae: 'Élec.+amort.', emb: 'Emballage', cond: 'Conditionnement' };
-    document.getElementById('calcPrixCards').innerHTML = Object.keys(CALC_FRAC).filter(k => g.formats[k]).map(k => {
-      const c = calculFormat(g, k), parts = { mat: c.mat, ouv: c.ouv, ae: c.ae, emb: c.emb + c.autres, cond: c.cond };
-      const bar = Object.keys(parts).map(p => parts[p] > 0 && c.cout > 0 ? `<i style="display:block; height:100%; width:${parts[p] / c.cout * 100}%; background:${COL[p]};" title="${noms[p]} ${fmtDT(parts[p])}"></i>` : '').join('');
-      const leg = Object.keys(parts).map(p => `<span style="margin-right:10px; white-space:nowrap;"><b style="display:inline-block; width:9px; height:9px; background:${COL[p]}; margin-right:4px;"></b>${noms[p]} ${fmtDT(parts[p])}</span>`).join('');
-      return `<div class="panel" style="padding:12px 14px; min-width:0;"><div style="font-weight:700; font-size:15px;">${k.replace('ml', ' ml')} <span class="rowMeta">· prix détail ${fmtDT(c.prixDetail)}${g.formats[k].override ? ' (forcé)' : ''}</span></div>
-        <div style="display:flex; height:20px; border-radius:5px; overflow:hidden; border:1px solid var(--line, #ddd); margin:8px 0 4px;">${bar}</div>
-        <div class="rowMeta" style="margin-bottom:8px;">${leg}</div>
-        <div class="rowMeta" style="margin-bottom:8px;">Coût de revient <b>${fmtDT(c.cout)}</b> · prix conseillé (marge ${Number(s.marge || 0)} %) <b>${fmtDT(c.conseille)}</b></div>
-        <div style="overflow-x:auto;"><table><thead><tr><th>Niveau</th><th class="num">Prix TTC</th><th class="num">Prix HT</th><th class="num">Bénéfice</th><th class="num">Marge nette</th></tr></thead><tbody>${c.niveaux.map(n => `<tr><td>${esc(n.nom)}${n.pct ? ` −${n.pct}%` : ''}</td><td class="num">${fmtDT(n.prix)}</td><td class="num">${fmtDT(n.ht)}</td><td class="num" ${calcCls(n.benef)}>${fmtDT(n.benef)}</td><td class="num" ${calcCls(n.mn)}>${fmtNum(n.mn, 1)} %</td></tr>`).join('')}</tbody></table></div>
-        <div class="rowMeta" style="margin-top:6px;">Pour 10 flacons au prix détail : ${fmtDT(c.niveaux[0].benef * 10)} de bénéfice.</div></div>`;
-    }).join('');
+  function cxTiroir(toutes) {
+    const dr = document.getElementById('cxDrawer'), l = (toutes || cxLignes()).find(x => x.cle === CX_SEL);
+    if (!l) { dr.style.display = 'none'; return; }
+    const c = l.c, COL = { mat: '#0f4c6b', ouv: '#C8963A', ae: '#8a6a1f', emb: '#6f8f72', cond: '#b9b29a' }, noms = { mat: 'Matière', ouv: 'Ouvrier', ae: 'Élec. + amort.', emb: 'Emballage', cond: 'Conditionnement' };
+    const keys = Object.keys(noms).filter(k => c.parts[k] > 0);
+    dr.style.display = '';
+    dr.innerHTML = `<h3>${esc(l.groupe)} — ${esc(l.nom)}</h3><div class="rowMeta">Coût de revient détaillé</div>
+      ${c.cout ? `<div class="cxBar">${keys.map(k => `<i style="width:${c.parts[k] / c.cout * 100}%;background:${COL[k]}"></i>`).join('')}</div>` : '<div class="rowMeta" style="margin:10px 0">Coût à renseigner : Stock &gt; Produits &gt; Modifier &gt; fiche de coût, ou Paramètres &gt; « Appliquer aux fiches de coût ».</div>'}
+      ${keys.map(k => `<div class="l"><span><b style="display:inline-block;width:9px;height:9px;background:${COL[k]};border-radius:3px;margin-right:6px"></b>${noms[k]}</span><b>${fmtNum(c.parts[k], 3)}</b></div>`).join('')}
+      <div class="l t"><span>Coût de revient</span><b>${c.cout === null ? '—' : fmtNum(c.cout, 3) + ' DT'}</b></div>${c.estime ? '<div class="rowMeta">Estimé depuis le tableau coût de production (fiche vide).</div>' : ''}
+      <div class="l" style="margin-top:8px"><span>Prix conseillé (marge ${fmtNum((APP_DATA.settings || {}).marge || 0, 0)} %)</span><b>${c.conseille === null ? '—' : fmtNum(c.conseille, 3) + ' DT'}</b></div>
+      <table style="width:100%;margin-top:10px;font-size:13px;border-collapse:collapse"><tr><th style="text-align:left">Niveau</th><th style="text-align:right">Prix TTC</th><th style="text-align:right">Bénéfice</th></tr>${c.niveaux.map(n => `<tr><td>${esc(n.nom)}${n.pct ? ' −' + n.pct + ' %' : ''}</td><td style="text-align:right">${fmtNum(n.prix, 3)}</td><td style="text-align:right" class="${n.benef !== null && n.benef < 0 ? 'cxNeg' : 'cxPos'}">${n.benef === null ? '—' : fmtNum(n.benef, 3)}</td></tr>`).join('')}</table>`;
   }
+  function renderCalculPrixProduit() { renderCalculPrix(); }
+  document.getElementById('cxBody').addEventListener('click', e => {
+    if (e.target.closest('input')) return;
+    const tr = e.target.closest('tr[data-cx]'); if (!tr) return;
+    CX_SEL = CX_SEL === tr.dataset.cx ? null : tr.dataset.cx; renderCalculPrix();
+  });
+  document.getElementById('cxBody').addEventListener('change', async e => {
+    const id = e.target.dataset.prix; if (!id) return;
+    const p = (APP_DATA.produits || []).find(x => String(x.id) === id), v = Number(e.target.value);
+    if (!p || !(v >= 0)) return;
+    try { await apiFetch('/produits/' + id, { method: 'PUT', body: JSON.stringify({ ...p, prix_vente: v }) }); APP_DATA.produits = await apiFetch('/produits'); notifier('Prix enregistré : ' + p.nom + ' → ' + fmtDT(v), 'succes'); }
+    catch (err) { notifier(err.message, 'erreur'); }
+    renderCalculPrix();
+  });
+  document.getElementById('cxChips').addEventListener('click', e => { const b = e.target.closest('[data-cx]'); if (b) { CX_FILTRE = b.dataset.cx; renderCalculPrix(); } });
+  document.getElementById('cxSearch').addEventListener('input', e => { CX_Q = e.target.value; renderCalculPrix(); document.getElementById('cxSearch').focus(); });
 
   document.getElementById('cpSave').addEventListener('click', async () => {
     const st = document.getElementById('cpStatus'), v = id => Number(document.getElementById(id).value) || 0;
@@ -138,15 +137,11 @@
   let CALC_TAB = 'resultats';
   function calcOnglet(tab) {
     if (tab) CALC_TAB = tab;
-    document.querySelectorAll('.calcPrixTab').forEach(x => x.classList.toggle('active', x.dataset.tab === CALC_TAB));
-    ['Resultats', 'Parametres', 'Tableau', 'Produit'].forEach(n => { document.getElementById('calcPrixPane' + n).style.display = n.toLowerCase() === CALC_TAB ? '' : 'none'; });
-    document.getElementById('calcPrixParams').style.display = CALC_TAB === 'resultats' ? 'none' : '';
+    document.querySelectorAll('.calcPrixTab').forEach(x => x.classList.toggle('on', x.dataset.tab === CALC_TAB));
+    ['Resultats', 'Prix', 'Parametres'].forEach(n => { document.getElementById('calcPrixPane' + n).style.display = n.toLowerCase() === CALC_TAB ? '' : 'none'; });
     if (CALC_TAB === 'resultats' && typeof chargerMarges === 'function') chargerMarges().catch(e => notifier(e.message, 'erreur'));
   }
   document.querySelectorAll('.calcPrixTab').forEach(b => b.addEventListener('click', () => calcOnglet(b.dataset.tab)));
-  document.getElementById('calcPrixChips').addEventListener('click', e => { const c = e.target.closest('[data-calc-oil]'); if (c) { CALC_SEL = Number(c.dataset.calcOil); renderCalculPrixProduit(); } });
-  document.getElementById('calcPrixOil').addEventListener('change', renderCalculPrix);
-  document.getElementById('calcPrixFmt').addEventListener('change', renderCalculPrix);
 
   // ---- Tableau « coût de production par huile » → fiches de coût des produits ----
   const CTAB_DEFAUT = { huiles: [
