@@ -36,6 +36,12 @@
           <div class="filterRow" style="gap:12px; margin-top:12px; align-items:center;"><button class="btn" id="cpTabApercu">Aperçu des produits concernés</button><button class="btn primary" id="cpTabAppliquer" disabled>Appliquer aux fiches de coût</button><span class="rowMeta" id="cpTabStatus"></span></div>
           <div style="overflow-x:auto; margin-top:10px;"><table id="cpTabPreview" style="display:none;"><thead><tr><th>Produit</th><th>Huile / format</th><th class="num">Coût actuel</th><th class="num">Nouveau coût</th></tr></thead><tbody id="cpTabPreviewBody"></tbody></table></div>
         </div>
+        <div class="panel" id="calcPrixPaneCatalogue" style="padding:14px 16px; margin-top:14px;">
+          <div style="font-weight:700; margin-bottom:4px;">Produits des huiles (catalogue)</div>
+          <div class="rowMeta" style="margin-bottom:10px;">Liste modifiable (conservée sur cet ordinateur) : nom de la graine et prix de vente TTC par flacon. Le bouton crée, pour chaque ligne cochée, la graine si elle n'existe pas, puis « Huile … — Vrac », « — Filtrée » et les flacons 10 / 30 / 100 / 250 / 1000 ml. Ce qui existe déjà est ignoré, rien n'est écrasé.</div>
+          <div style="overflow-x:auto;"><table><thead><tr><th>Créer</th><th>Graine / matière première</th><th>Mot du nom</th><th class="num">30 ml TTC</th><th class="num">100 ml TTC</th><th class="num">250 ml TTC</th><th class="num">1 L TTC</th></tr></thead><tbody id="cpCatBody"></tbody></table></div>
+          <div class="filterRow" style="gap:12px; margin-top:12px; align-items:center;"><button class="btn primary" id="cpCatCreer">Créer les produits manquants</button><span class="rowMeta" id="cpCatStatus"></span></div>
+        </div>
         </div>
         <div id="calcPrixPaneTableau" style="display:none;">
           <div class="filterRow" style="margin-bottom:10px; gap:10px;">
