@@ -5,7 +5,7 @@
     ['mgDu', 'mgAu'].forEach((id, i) => { const v = document.getElementById(id).value; if (v) p.set(i ? 'au' : 'du', v); });
     const r = await apiFetch('/couts/marges?' + p.toString());
     const t = r.total;
-    document.getElementById('mgColNom').textContent = { produit: 'Produit', client: 'Client', mois: 'Mois' }[r.par];
+    document.getElementById('mgColNom').textContent = { produit: 'Produit', client: 'Client', mois: 'Mois', lot: 'Lot', commande: 'Bon de commande' }[r.par];
     const tuile = (titre, val, sous = '') => `<div class="kpiCard"><div class="lbl">${titre}</div><div class="val num">${val}</div><div class="delta" style="${sous ? '' : 'display:none;'}">${sous}</div></div>`;
     document.getElementById('mgKpi').innerHTML = tuile("Chiffre d'affaires HT", fmtDT(t.ca_ht), t.avoirs_ht ? `dont avoirs à déduire : ${fmtDT(t.avoirs_ht)}` : '')
       + tuile('Coût des marchandises', fmtDT(t.cout)) + tuile('Marge', fmtDT(t.marge), t.marge_pct === null ? '' : `${fmtNum(t.marge_pct, 1)} % du CA à coût connu`)

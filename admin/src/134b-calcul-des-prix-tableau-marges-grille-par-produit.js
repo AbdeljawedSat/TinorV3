@@ -123,12 +123,22 @@
       renderCalculPrix();
     } catch (e) { st.textContent = e.message; }
   });
-  document.querySelectorAll('.calcPrixTab').forEach(b => b.addEventListener('click', () => {
-    document.querySelectorAll('.calcPrixTab').forEach(x => x.classList.toggle('active', x === b));
-    document.getElementById('calcPrixPaneParametres').style.display = b.dataset.tab === 'parametres' ? '' : 'none';
-    document.getElementById('calcPrixPaneTableau').style.display = b.dataset.tab === 'tableau' ? '' : 'none';
-    document.getElementById('calcPrixPaneProduit').style.display = b.dataset.tab === 'produit' ? '' : 'none';
-  }));
+  // Le contenu de l'ancien écran « Marges & coûts » (période, regroupement, frais) devient l'onglet « Résultats ».
+  (function () {
+    const src = document.getElementById('view-marges'), dst = document.getElementById('calcPrixPaneResultats');
+    if (!src || !dst) return;
+    [...src.children].filter(e => !e.classList.contains('pageHead')).forEach(e => dst.appendChild(e));
+    src.style.display = 'none';
+  })();
+  let CALC_TAB = 'resultats';
+  function calcOnglet(tab) {
+    if (tab) CALC_TAB = tab;
+    document.querySelectorAll('.calcPrixTab').forEach(x => x.classList.toggle('active', x.dataset.tab === CALC_TAB));
+    ['Resultats', 'Parametres', 'Tableau', 'Produit'].forEach(n => { document.getElementById('calcPrixPane' + n).style.display = n.toLowerCase() === CALC_TAB ? '' : 'none'; });
+    document.getElementById('calcPrixParams').style.display = CALC_TAB === 'resultats' ? 'none' : '';
+    if (CALC_TAB === 'resultats' && typeof chargerMarges === 'function') chargerMarges().catch(e => notifier(e.message, 'erreur'));
+  }
+  document.querySelectorAll('.calcPrixTab').forEach(b => b.addEventListener('click', () => calcOnglet(b.dataset.tab)));
   document.getElementById('calcPrixChips').addEventListener('click', e => { const c = e.target.closest('[data-calc-oil]'); if (c) { CALC_SEL = Number(c.dataset.calcOil); renderCalculPrixProduit(); } });
   document.getElementById('calcPrixOil').addEventListener('change', renderCalculPrix);
   document.getElementById('calcPrixFmt').addEventListener('change', renderCalculPrix);
@@ -191,3 +201,50 @@
     } catch (e) { st.textContent = ok + ' faite(s), erreur : ' + e.message; btn.disabled = false; }
   });
   ctabRender();
+
+  // ---- Catalogue des huiles : création des graines, vrac, filtrée et flacons manquants ----
+  const CCAT_DEFAUT = [
+    { on: true, nom: 'Graines de sésame', mot: 'sésame', p: [11, 9, 18.5, 72] }, { on: true, nom: 'Graines de nigelle', mot: 'nigelle', p: [14, 15, 35, 135] },
+    { on: true, nom: 'Graines de ricin', mot: 'ricin', p: [12.5, 17, 40, 155] }, { on: true, nom: "Graines d'amande douce", mot: 'amande', p: [13, 20, 47, 180] },
+    { on: true, nom: 'Graines de lin', mot: 'lin', p: [11, 9, 17, 60] }, { on: true, nom: 'Pépins de figue de barbarie', mot: 'figue', p: [78, 170, 400, 1550] },
+    { on: true, nom: 'Graines de noyau de datte', mot: 'datte', p: [38, 22, 50, 190] }];
+  let CCAT = JSON.parse(JSON.stringify(CCAT_DEFAUT));
+  try { const sv = JSON.parse(localStorage.getItem('tinor_ccat') || 'null'); if (Array.isArray(sv) && sv.length) CCAT = sv; } catch (e) {}
+  const ccatSauve = () => { try { localStorage.setItem('tinor_ccat', JSON.stringify(CCAT)); } catch (e) {} };
+  function ccatRender() {
+    document.getElementById('cpCatBody').innerHTML = CCAT.map((c, i) => `<tr><td><input type="checkbox" data-cc="on" data-i="${i}" ${c.on ? 'checked' : ''}></td><td><input data-cc="nom" data-i="${i}" value="${esc(c.nom)}" style="width:230px"></td><td><input data-cc="mot" data-i="${i}" value="${esc(c.mot)}" style="width:90px"></td>${c.p.map((v, k) => `<td class="num"><input type="number" step="any" min="0" data-cc="p${k}" data-i="${i}" value="${v}" style="width:80px"></td>`).join('')}</tr>`).join('');
+  }
+  document.getElementById('cpCatBody').addEventListener('change', e => {
+    const i = e.target.dataset.i, k = e.target.dataset.cc; if (i === undefined) return;
+    if (k === 'on') CCAT[i].on = e.target.checked; else if (k === 'nom' || k === 'mot') CCAT[i][k] = e.target.value.trim(); else CCAT[i].p[Number(k.slice(1))] = e.target.value === '' ? null : Number(e.target.value) || 0;
+    ccatSauve();
+  });
+  document.getElementById('cpCatCreer').addEventListener('click', async () => {
+    const st = document.getElementById('cpCatStatus'), btn = document.getElementById('cpCatCreer');
+    const fmts = ['10ml', '30ml', '100ml', '250ml', '1000ml'].map(code => REF_DATA.formats.find(f => f.code === code)).filter(Boolean);
+    const prixDe = (c, code) => ({ '30ml': c.p[0], '100ml': c.p[1], '250ml': c.p[2], '1000ml': c.p[3] }[code] ?? null);
+    const lignes = CCAT.filter(c => c.on && c.nom && c.mot);
+    if (!lignes.length) { st.textContent = 'Aucune ligne cochée.'; return; }
+    btn.disabled = true; let crees = 0, ignores = 0, fait = 0;
+    try {
+      for (const c of lignes) {
+        const derives = { vrac: true, filtree: true, formats: fmts.map(f => ({ format_id: f.id, prix_vente: prixDe(c, f.code) })) };
+        const mot = new RegExp('(^|[^a-z])' + sansAccent(c.mot) + '([^a-z]|$)');
+        const graine = (APP_DATA.produits || []).find(p => p.type_article === 'MATIERE_PREMIERE' && p.actif !== false && mot.test(sansAccent(p.nom)));
+        let r;
+        if (graine) r = await apiFetch('/produits/' + graine.id + '/derives', { method: 'POST', body: JSON.stringify({ derives }) });
+        else {
+          const modele = (APP_DATA.produits || []).find(p => p.type_article === 'MATIERE_PREMIERE') || {};
+          const kg = REF_DATA.unites.find(u => u.code === 'kg'), cat = REF_DATA.categories.find(x => x.code === 'HUILE') || REF_DATA.categories[0];
+          r = await apiFetch('/produits/avec-derives', { method: 'POST', body: JSON.stringify({ graine: { nom: c.nom, categorie_id: modele.categorie_id || cat.id, unite_id: kg ? kg.id : modele.unite_id, achetable: true, stockable: true, actif: true, tva: 19 }, derives }) });
+        }
+        crees += (r.crees || []).length; ignores += (r.ignores || []).length; fait++;
+        st.textContent = fait + ' / ' + lignes.length + '…';
+        APP_DATA.produits = await apiFetch('/produits');
+      }
+      st.textContent = crees + ' produit(s) créé(s), ' + ignores + ' déjà existant(s) ignoré(s).';
+      try { if (typeof renderProduits === 'function') renderProduits(); } catch (e) {} renderCalculPrix();
+    } catch (e) { st.textContent = fait + ' ligne(s) faite(s), erreur : ' + e.message; }
+    btn.disabled = false;
+  });
+  ccatRender();
