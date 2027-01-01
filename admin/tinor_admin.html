@@ -873,6 +873,45 @@
   .numAjout{display:flex; flex-wrap:wrap; gap:6px;}
   .numCtx{display:flex; flex-wrap:wrap; gap:12px;}
   .numCtx label{display:block; font-size:12px; color:var(--ink-soft,#5b6f75); margin-bottom:2px;}
+  /* ----- Lisibilité générale : textes plus grands, contrastes renforcés, champs et tableaux plus nets ----- */
+  :root{ --text-soft:#555A55; --line:#D3DEE0; }
+  body{font-size:14.5px; line-height:1.45;}
+  /* Tableaux */
+  thead th{font-size:12px; font-weight:700; color:#2F3F42; background:#EDF3F4; padding:12px 16px; letter-spacing:.05em; border-bottom:1.5px solid #C9D6D9;}
+  tbody td{font-size:14px; padding:12px 16px; border-bottom:1px solid #E6EDEE;}
+  tbody tr:hover{background:#F0F6F7;}
+  .num{font-size:13.5px;}
+  .rowMeta{font-size:13px; color:#555A55;}
+  /* Filtres et pastilles */
+  .chip{font-size:13px; font-weight:600; padding:7px 15px; color:#33474B; background:#fff; border:1.5px solid #B9C7CA;}
+  .chip:hover{border-color:var(--ink); color:var(--ink);}
+  .chip.active{background:var(--ink); color:#fff; border-color:var(--ink);}
+  .pill{font-size:12px; font-weight:700; padding:4px 11px;}
+  /* Boutons */
+  .btnPrimary, .btnGhost{font-size:14px; font-weight:700; padding:10px 18px; min-height:40px; border-radius:10px;}
+  .btnGhost{border-width:1.5px;}
+  .rowActionBtn{font-size:12.5px; font-weight:600; padding:6px 12px; border-width:1.5px;}
+  /* Champs de saisie (hors cellules de tableau, qui restent compacts) */
+  input[type=text]:not(table input), input[type=number]:not(table input), input[type=date]:not(table input), input[type=email]:not(table input),
+  input[type=password]:not(table input), input[type=tel]:not(table input), input[type=search]:not(table input), input:not([type]):not(table input), select:not(table select), textarea{
+    font-size:14.5px; padding:9px 12px; border:1.5px solid #B4C3C7; border-radius:10px; background:#fff; color:var(--text); font-family:inherit;}
+  table input[type=text], table input[type=number], table input[type=date], table select{border:1.5px solid #B4C3C7; border-radius:8px; font-size:13.5px;}
+  input:focus, select:focus, textarea:focus{outline:none; border-color:var(--ink); box-shadow:0 0 0 3px rgba(14,58,74,.16);}
+  input::placeholder, textarea::placeholder{color:#8A9A9D;}
+  label{font-weight:600; color:#2A3B3E;}
+  :focus-visible{outline:2px solid #C8963A; outline-offset:2px;}
+  /* Fenêtres (modales) et panneaux */
+  .modalHead h2{font-size:19px;}
+  .modalHead .sub, .panelHead .sub{font-size:13px;}
+  .panelHead h2{font-size:17px;}
+  .modalFoot .status{font-size:13px;}
+  /* Cartes de chiffres */
+  .kpiCard .lbl{font-size:13px; color:#3F4F52; font-weight:600;}
+  .kpiCard .delta{font-size:12.5px;}
+  /* Menu latéral et barre du haut : on garde la taille d'origine pour que rien ne passe à la ligne */
+  .sidebar{font-size:13.5px;}
+  .sidebar input, .sidebar select{font-size:13.5px;}
+  #globalSearch{font-size:13px; padding:8px 10px; border-radius:10px;}
 </style>
 </head>
 <body>
