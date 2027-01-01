@@ -213,7 +213,7 @@
     dashboard:['Tableau de bord',null], notifications:['Notifications',null], synchro:['Synchronisation',null],
     commandes:['Commerce','Commandes'], factures:['Commerce','Factures'],
     paiements:['Commerce','Paiements'], avoirs:['Commerce','Avoirs'], livraisons:['Commerce','Bons de livraison'], proformas:['Commerce','Factures en attente'], stats:['Commerce','Statistiques'], clients:['Commerce','Clients'],
-    'grille-prix':['Commerce','Grille de prix'], 'calcul-prix':['Commerce','Calcul des prix et marges'], remises:['Commerce','Remises'],
+    'grille-prix':['Commerce','Grille de prix'], 'calcul-prix':['Commerce','Prix, coûts et marges'], marges:['Commerce','Prix, coûts et marges'], remises:['Commerce','Remises'],
     produits:['Catalogue & Stock','Produits'], recettes:['Catalogue & Stock','Recettes'],
     lots:['Catalogue & Stock','Registre des lots'], tracabilite:['Catalogue & Stock','Traçabilité'],
     'stock':['Catalogue & Stock','Stock'], 'stock-mouvements':['Catalogue & Stock','Mouvements'], inventaires:['Catalogue & Stock','Inventaires'], reprise:['Catalogue & Stock','Reprise du stock'],
@@ -283,7 +283,7 @@
       chargerListeBackups();
     }
     if (key === 'apropos') chargerApropos();
-    if (key === 'marges' && TOKEN) chargerMarges().catch(e => notifier(e.message, 'erreur'));
+    if (key === 'calcul-prix' && TOKEN && typeof calcOnglet === 'function') calcOnglet(null);
     if (key === 'paiements-fournisseurs' && TOKEN) chargerPaiementsFournisseurs().catch(e => notifier(e.message, 'erreur'));
     if (key === 'qualite-parametres' && TOKEN) chargerParametresQualite().catch(e => notifier(e.message, 'erreur'));
     if (key === 'journal' && TOKEN) chargerJournal().catch(e => notifier(e.message, 'erreur'));

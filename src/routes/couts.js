@@ -83,31 +83,35 @@ module.exports = function (pool) {
   router.get('/marges', requireRole('gerant'), async (req, res) => {
     const { du, au } = req.query;
     const params = await lireChargesTransport(pool);
-    const par = ['produit', 'client', 'mois'].includes(req.query.par) ? req.query.par : 'produit';
+    const par = ['produit', 'client', 'mois', 'lot', 'commande'].includes(req.query.par) ? req.query.par : 'produit';
     const bornes = [], p = [];
     const borne = (col) => { if (du) { p.push(du); bornes.push(`${col} >= $${p.length}`); } if (au) { p.push(au); bornes.push(`${col} <= $${p.length}`); } };
     borne('bl.date_livraison');
-    const sqlBl = `SELECT bll.lot_id, bll.qty AS quantite, bl.date_livraison AS date, cl.unit_price, c.client_id, cli.nom AS client_nom, pr.id AS produit_id, pr.nom AS produit_nom, COALESCE(pr.tva, 19) AS tva
+    const sqlBl = `SELECT bll.lot_id, c.id AS commande_id, c.numero AS commande_numero, bll.qty AS quantite, bl.date_livraison AS date, cl.unit_price, c.client_id, cli.nom AS client_nom, pr.id AS produit_id, pr.nom AS produit_nom, COALESCE(pr.tva, 19) AS tva
        FROM bl_lignes bll JOIN bons_livraison bl ON bl.id = bll.bl_id AND bl.statut = 'emis' JOIN commande_lignes cl ON cl.id = bll.commande_ligne_id
        JOIN commandes c ON c.id = cl.commande_id JOIN clients cli ON cli.id = c.client_id LEFT JOIN produits pr ON pr.id = bll.produit_id
        ${bornes.length ? 'WHERE ' + bornes.join(' AND ') : ''}`;
     const p2 = []; const b2 = [];
     if (du) { p2.push(du); b2.push(`DATE(c.date_iso) >= $${p2.length}`); }
     if (au) { p2.push(au); b2.push(`DATE(c.date_iso) <= $${p2.length}`); }
-    const sqlAnciennes = `SELECT cll.lot_id, cll.qty_livree AS quantite, DATE(c.date_iso) AS date, cll.unit_price, c.client_id, cli.nom AS client_nom, pr.id AS produit_id, pr.nom AS produit_nom, COALESCE(pr.tva, 19) AS tva
+    const sqlAnciennes = `SELECT cll.lot_id, c.id AS commande_id, c.numero AS commande_numero, cll.qty_livree AS quantite, DATE(c.date_iso) AS date, cll.unit_price, c.client_id, cli.nom AS client_nom, pr.id AS produit_id, pr.nom AS produit_nom, COALESCE(pr.tva, 19) AS tva
        FROM commande_lignes cll JOIN commandes c ON c.id = cll.commande_id AND c.statut <> 'annulee' JOIN clients cli ON cli.id = c.client_id LEFT JOIN produits pr ON pr.id = cll.produit_id
        WHERE cll.qty_livree > 0 AND NOT EXISTS (SELECT 1 FROM bl_lignes b WHERE b.commande_ligne_id = cll.id) ${b2.length ? 'AND ' + b2.join(' AND ') : ''}`;
     const lignes = [...(await pool.query(sqlBl, p)).rows, ...(await pool.query(sqlAnciennes, p2)).rows];
     const ctx = await nouveauContexte(pool);
     const groupes = new Map();
+    const numerosLots = par === 'lot' ? new Map((await pool.query('SELECT id, numero_lot FROM lots')).rows.map(x => [x.id, x.numero_lot])) : null;
     const total = { ca_ht: 0, cout: 0, quantite: 0, quantite_sans_cout: 0, ca_sans_cout: 0, charges: 0, transport: 0 };
     for (const l of lignes) {
       const q = Number(l.quantite), ca = q * Number(l.unit_price) / (1 + Number(l.tva) / 100);
       let c = l.lot_id ? await coutDuLot(pool, l.lot_id, ctx) : { cout: null };
       const fiche = l.produit_id ? lireFiche((await pool.query('SELECT cout_fiche FROM produits WHERE id = $1', [l.produit_id])).rows[0]?.cout_fiche) : null;
       if (fiche && fiche.cout > 0) c = { cout: fiche.cout }; // la fiche de coût du produit passe avant le coût du lot
-      const cle = par === 'client' ? `c${l.client_id}` : par === 'mois' ? String(l.date instanceof Date ? l.date.toISOString() : l.date).slice(0, 7) : `p${l.produit_id}`;
-      const nom = par === 'client' ? l.client_nom : par === 'mois' ? cle : l.produit_nom;
+      const cle = par === 'client' ? `c${l.client_id}` : par === 'mois' ? String(l.date instanceof Date ? l.date.toISOString() : l.date).slice(0, 7)
+        : par === 'lot' ? `l${l.lot_id || 0}` : par === 'commande' ? `b${l.commande_id}` : `p${l.produit_id}`;
+      const nom = par === 'client' ? l.client_nom : par === 'mois' ? cle
+        : par === 'lot' ? (l.lot_id ? `${numerosLots.get(l.lot_id) || 'Lot ' + l.lot_id} — ${l.produit_nom || ''}` : `Sans lot — ${l.produit_nom || ''}`)
+        : par === 'commande' ? `${l.commande_numero} — ${l.client_nom}` : l.produit_nom;
       const g = groupes.get(cle) || { cle, nom, quantite: 0, ca_ht: 0, cout: 0, ca_sans_cout: 0, quantite_sans_cout: 0, charges: 0, transport: 0 };
       g.quantite += q; g.ca_ht += ca; total.quantite += q; total.ca_ht += ca;
       if (c.cout === null) { g.quantite_sans_cout += q; g.ca_sans_cout += ca; total.quantite_sans_cout += q; total.ca_sans_cout += ca; }

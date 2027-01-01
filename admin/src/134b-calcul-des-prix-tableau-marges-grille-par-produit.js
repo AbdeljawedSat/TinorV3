@@ -123,12 +123,22 @@
       renderCalculPrix();
     } catch (e) { st.textContent = e.message; }
   });
-  document.querySelectorAll('.calcPrixTab').forEach(b => b.addEventListener('click', () => {
-    document.querySelectorAll('.calcPrixTab').forEach(x => x.classList.toggle('active', x === b));
-    document.getElementById('calcPrixPaneParametres').style.display = b.dataset.tab === 'parametres' ? '' : 'none';
-    document.getElementById('calcPrixPaneTableau').style.display = b.dataset.tab === 'tableau' ? '' : 'none';
-    document.getElementById('calcPrixPaneProduit').style.display = b.dataset.tab === 'produit' ? '' : 'none';
-  }));
+  // Le contenu de l'ancien écran « Marges & coûts » (période, regroupement, frais) devient l'onglet « Résultats ».
+  (function () {
+    const src = document.getElementById('view-marges'), dst = document.getElementById('calcPrixPaneResultats');
+    if (!src || !dst) return;
+    [...src.children].filter(e => !e.classList.contains('pageHead')).forEach(e => dst.appendChild(e));
+    src.style.display = 'none';
+  })();
+  let CALC_TAB = 'resultats';
+  function calcOnglet(tab) {
+    if (tab) CALC_TAB = tab;
+    document.querySelectorAll('.calcPrixTab').forEach(x => x.classList.toggle('active', x.dataset.tab === CALC_TAB));
+    ['Resultats', 'Parametres', 'Tableau', 'Produit'].forEach(n => { document.getElementById('calcPrixPane' + n).style.display = n.toLowerCase() === CALC_TAB ? '' : 'none'; });
+    document.getElementById('calcPrixParams').style.display = CALC_TAB === 'resultats' ? 'none' : '';
+    if (CALC_TAB === 'resultats' && typeof chargerMarges === 'function') chargerMarges().catch(e => notifier(e.message, 'erreur'));
+  }
+  document.querySelectorAll('.calcPrixTab').forEach(b => b.addEventListener('click', () => calcOnglet(b.dataset.tab)));
   document.getElementById('calcPrixChips').addEventListener('click', e => { const c = e.target.closest('[data-calc-oil]'); if (c) { CALC_SEL = Number(c.dataset.calcOil); renderCalculPrixProduit(); } });
   document.getElementById('calcPrixOil').addEventListener('change', renderCalculPrix);
   document.getElementById('calcPrixFmt').addEventListener('change', renderCalculPrix);

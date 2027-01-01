@@ -1,13 +1,15 @@
       <!-- ===== CALCUL DES PRIX ET DES MARGES (gérant) ===== -->
       <div class="view" id="view-calcul-prix">
-        <div class="pageHead"><h1>Calcul des prix et des marges</h1><p>Coût de revient détaillé, prix, bénéfice et marge par huile, par format et par niveau de remise</p></div>
+        <div class="pageHead"><h1>Prix, coûts et marges</h1><p>Bénéfice réel par période, produit et lot · prix conseillés et simulation par remise · paramètres de calcul</p></div>
         <div class="filterRow" style="margin-bottom:12px;">
-          <span class="chip active calcPrixTab" data-tab="parametres">Paramètres</span>
+          <span class="chip active calcPrixTab" data-tab="resultats">Résultats (bénéfice réel)</span>
           <span class="chip calcPrixTab" data-tab="tableau">Tableau des prix</span>
           <span class="chip calcPrixTab" data-tab="produit">Grille par produit</span>
+          <span class="chip calcPrixTab" data-tab="parametres">Paramètres</span>
         </div>
         <div class="rowMeta" id="calcPrixParams" style="margin-bottom:10px;"></div>
-        <div id="calcPrixPaneParametres">
+        <div id="calcPrixPaneResultats"></div>
+        <div id="calcPrixPaneParametres" style="display:none;">
           <div class="panel" style="padding:14px 16px;">
             <div style="font-weight:700; margin-bottom:8px;">Paramètres de calcul</div>
             <div class="filterRow" style="gap:14px; flex-wrap:wrap; align-items:flex-end;">
